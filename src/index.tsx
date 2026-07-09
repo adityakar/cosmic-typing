@@ -43,6 +43,12 @@ app.get('/', (c) => {
     <meta name="theme-color" content="#0a0a2e">
     
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+    } }
+    </script>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -68,6 +74,7 @@ app.get('/', (c) => {
     <script src="/static/game/levels/cosmic-runner.js"></script>
     <script type="module" src="/static/game/levels/warp-racer/race-math.js"></script>
     <script src="/static/game/levels/warp-racer/warp-shader.js"></script>
+    <script src="/static/game/levels/warp-racer/ship-scene.js"></script>
     <script src="/static/game/levels/warp-racer/warp-racer.js"></script>
     <script src="/static/game/ui.js"></script>
     <script src="/static/game/main.js"></script>

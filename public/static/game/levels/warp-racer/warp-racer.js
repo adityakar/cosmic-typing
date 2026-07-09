@@ -200,8 +200,12 @@ class WarpRacerLevel {
             this.notify('Zorp crossed the line! Catch up!', '#ff7f7f', 2.2, false);
         }
 
-        // warp visuals track speed
+        // warp visuals track speed (if the GL context dies mid-race,
+        // fall back to the plain starfield instead of a black screen)
         if (this.warp) {
+            if (!this.warp.ok && this.bgCanvas.style.display === 'none') {
+                this.bgCanvas.style.display = '';
+            }
             this.warp.setSpeed(this.player.speed / C.MAX_SPEED);
             this.warp.render(time);
         }
