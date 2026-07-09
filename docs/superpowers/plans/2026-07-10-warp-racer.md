@@ -18,6 +18,11 @@
 - No hard fail states: wrong letters fizzle thrust, asteroids slow you down, the race always finishes.
 - Kid-friendly copy: short, encouraging, no death/violence language ("Overtaken!" not "You died").
 - Match existing code style: classes on `window`, `AudioManager`/`Utils`/`WordDictionary` reuse, `// ponytail:` comments for deliberate ceilings.
+- **Layering (codex-verified)**: `#background-canvas` is z-index 1 and painted opaque every frame by `main.js`; `#game-canvas` is z-index 2. New canvases MUST be `z-index: 1` and inserted in DOM order AFTER `#background-canvas` (warp, then ship — later siblings at equal z-index paint on top). During the level, `start()` hides `#background-canvas` (`display:none`, restored in `cleanup()`); if the shader layer fails (`!ok`), un-hide it so the plain starfield backs the level.
+- **Module strategy (codex-verified)**: repo `package.json` is `"type": "module"`. `race-math.js` is a real ES module (`export const RaceMath`, plus `window.RaceMath` assignment for the game), loaded with `<script type="module" src=...>`; node tests `import` it directly. No `createRequire`.
+- Both new layers own their `window.addEventListener('resize', ...)` and remove it in `destroy()` (main.js's resize only handles the two existing canvases).
+- Big screen flashes (hyperdrive white-out, photo-finish strobes) respect `player.getSetting('particleEffects')`: when off, replace with a gentle ≤0.3-opacity fade.
+- WebP everywhere (GLB textures + atlases) is fine: universally supported since ~2020; target browsers are modern Chrome-family. Touch input is out of scope for the whole game (existing mobile warning), not just this level.
 
 ---
 
@@ -170,8 +175,21 @@ const RaceMath = {
         RIVAL_BAND_DIST: 150,    // meters over which rubber-band saturates
         RIVAL_BAND_STRENGTH: 0.25,
         RIVAL_EVEN_FACTOR: 0.95, // rival slightly slower when even → winnable
-        LEG_DISTANCES: [1200, 1500, 1800], // meters per leg
-        THRUST_LOCK: 0.35        // seconds of no thrust after a typo
+        // per-difficulty leg distances so a beginner (~8-20 WPM) still gets a
+        // ~2-minute race, not a 4-minute slog (codex finding, verified)
+        LEG_DISTANCES: {
+            beginner: [500, 600, 700],
+            easy: [800, 950, 1100],
+            medium: [1100, 1350, 1600],
+            hard: [1200, 1500, 1800]
+        },
+        THRUST_LOCK: 0.35,       // seconds of no thrust after a typo
+        ASTEROID_ARRIVAL: 9,     // seconds from spawn to impact if word unfinished
+        ASTEROID_INTERVAL: [10, 16] // seconds between spawns ([8,14] above beginner)
+    },
+
+    legDistances(difficulty) {
+        return this.CONSTANTS.LEG_DISTANCES[difficulty] || this.CONSTANTS.LEG_DISTANCES.beginner;
     },
 
     applyThrust(speed, kind) {
@@ -206,19 +224,15 @@ const RaceMath = {
 if (typeof window !== 'undefined') window.RaceMath = RaceMath;
 export { RaceMath };
 ```
-Note: `export` in a classic script tag is a syntax error, so this file is loaded with `<script type="module">`-compatible syntax — load it via `<script src=... type="module">`? No: keep it simple, load it as a classic script and make the export node-compatible instead:
+Module wiring (repo is `"type": "module"`, so `.js` is ESM in node): the file
+ends with
 
 ```js
 if (typeof window !== 'undefined') window.RaceMath = RaceMath;
-if (typeof module !== 'undefined') module.exports = { RaceMath };
+export { RaceMath };
 ```
-and in the test use `createRequire`:
-```js
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { RaceMath } = require('../public/static/game/levels/warp-racer/race-math.js');
-```
-(`module` is undefined in browser classic scripts, so the guard is safe.)
+
+It's loaded in `index.tsx` as `<script type="module" src="/static/game/levels/warp-racer/race-math.js"></script>` (module scripts execute before `DOMContentLoaded`, and the level is only instantiated on user click long after load). The node test imports it directly: `import { RaceMath } from '../public/static/game/levels/warp-racer/race-math.js'`. Also update the rubber-band/star tests to use `RaceMath.legDistances('beginner')` and add: `assert.deepEqual(RaceMath.legDistances('beginner'), [500, 600, 700])` and `assert.ok(RaceMath.legDistances('hard').reduce((a,b)=>a+b) > RaceMath.legDistances('beginner').reduce((a,b)=>a+b))`.
 
 - [ ] **Step 4: Run tests, verify pass**
 
@@ -241,7 +255,7 @@ git commit -m "Add Warp Racer race math with node tests"
 
 **Interfaces:**
 - Produces: `window.WarpShaderLayer`:
-  - `new WarpShaderLayer(container)` — creates its own `<canvas id="warp-canvas">` as the FIRST child of `#game-container` (below both existing canvases), at half device resolution, CSS-stretched to 100%.
+  - `new WarpShaderLayer(container)` — creates its own `<canvas id="warp-canvas">` with `z-index: 1`, inserted immediately AFTER `#background-canvas` (equal z-index + later DOM order → paints above it; see Global Constraints), at half device resolution, CSS-stretched to 100%. Owns a window `resize` listener (re-sizes to container/2), removed in `destroy()`.
   - `.setSpeed(normalized)` — 0..1, eases internally toward the target
   - `.render(time)` — draws one frame (called from level's update loop)
   - `.destroy()` — removes canvas, frees GL context
@@ -262,8 +276,11 @@ class WarpShaderLayer {
         this.canvas = document.createElement('canvas');
         this.canvas.id = 'warp-canvas';
         this.canvas.style.cssText =
-            'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
-        container.insertBefore(this.canvas, container.firstChild);
+            'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
+        const bg = document.getElementById('background-canvas');
+        bg.insertAdjacentElement('afterend', this.canvas);
+        this.onResize = () => { /* recompute half-res width/height, gl.viewport */ };
+        window.addEventListener('resize', this.onResize);
         // ponytail: half-res render + CSS upscale is the main perf lever
         this.canvas.width = Math.floor(container.clientWidth / 2);
         this.canvas.height = Math.floor(container.clientHeight / 2);
@@ -288,7 +305,7 @@ class WarpShaderLayer {
         /* set uniforms, drawArrays(TRIANGLES, 0, 3) */
     }
 
-    destroy() { this.canvas.remove(); }
+    destroy() { window.removeEventListener('resize', this.onResize); this.canvas.remove(); }
 }
 window.WarpShaderLayer = WarpShaderLayer;
 ```
@@ -342,17 +359,24 @@ class WarpRacerLevel {
     }
 
     start() {
-        this.warp = new WarpShaderLayer(document.getElementById('game-container'));
-        const C = RaceMath.CONSTANTS;
-        this.legs = C.LEG_DISTANCES; this.legIndex = 0;
+        // NOTE: GameUI.showLevelIntro already showed tips + a 5s countdown +
+        // "GO!" before calling start() (ui.js:607-694) — do NOT add a second
+        // countdown; go straight to racing with a brief "GO!" flash.
+        const container = document.getElementById('game-container');
+        this.bgCanvas = document.getElementById('background-canvas');
+        this.bgCanvas.style.display = 'none'; // warp shader replaces starfield
+        this.warp = new WarpShaderLayer(container);
+        if (!this.warp.ok) this.bgCanvas.style.display = ''; // starfield fallback
+        this.legs = RaceMath.legDistances(this.game.player.getDifficulty());
+        this.legIndex = 0;
         this.player = { dist: 0, speed: 0, avgSpeed: 30 };
-        this.rival  = { dist: 0, speed: 0 };
+        this.rival  = { dist: 0, speed: 0, finished: false };
         this.combo = 0; this.maxCombo = 0;
         this.correct = 0; this.wrong = 0;
         this.thrustLockUntil = 0;
         this.currentWord = ''; this.wordIndex = 0;
-        this.asteroid = null; // { word, index, dist } one at a time
-        this.startCountdown(); // 3-2-1-GO banner, then state='racing'
+        this.asteroid = null; // { word, index, arrivalAt } one at a time
+        this.state = 'racing';
         this.nextWord();
     }
 
@@ -364,7 +388,11 @@ class WarpRacerLevel {
     handleKeyPress(key) {
         if (this.state !== 'racing') return;
         if (key === ' ') return this.firePowerUp();          // Task 6
-        const target = this.asteroid || null;                 // asteroid takes priority
+        // Asteroid takes priority BUT the main word's progress is preserved
+        // (visually dimmed, resumes where it left off) — the switch is
+        // announced with an "⚠ INCOMING!" banner + warning sound at spawn,
+        // and asteroid typos never touch main-word progress (codex UX finding)
+        const target = this.asteroid || null;
         const word = target ? target.word : this.currentWord;
         const idx  = target ? target.index : this.wordIndex;
         const expected = word[idx];
@@ -391,21 +419,36 @@ class WarpRacerLevel {
         this.player.avgSpeed = this.player.avgSpeed * 0.995 + this.player.speed * 0.005;
         this.player.dist += this.player.speed * dt;
         this.rival.speed = RaceMath.rivalSpeed(this.player.dist, this.rival.dist, this.player.avgSpeed);
-        this.rival.dist += this.rival.speed * dt;
+        const total = this.legs.reduce((a, b) => a + b, 0);
+        // Rival finish is defined (codex finding): rival parks at the line;
+        // race only ENDS when the PLAYER crosses — the player always finishes.
+        this.rival.dist = Math.min(total, this.rival.dist + this.rival.speed * dt);
+        if (this.rival.dist >= total) this.rival.finished = true;
         this.warp && this.warp.setSpeed(this.player.speed / C.MAX_SPEED);
         this.warp && this.warp.render(time);
-        // spawn asteroid every 8-14s (none in final 15% of a leg),
-        // word from WordDictionary.getThemedWords('space','beginner') (3-letter)
+        // Asteroid spawns: interval ASTEROID_INTERVAL ([10,16]s beginner,
+        // [8,14]s otherwise), never in final 15% of a leg, one at a time,
+        // word = 3-letter from WordDictionary.getThemedWords('space','beginner').
+        // Impact rule: if word unfinished ASTEROID_ARRIVAL (9s) after spawn →
+        // applyThrust(speed,'penalty') + it tumbles past (no other loss).
         // leg/finish checks → legComplete banner or finishRace()
     }
 
     finishRace() {
-        const total = this.legs.reduce((a, b) => a + b, 0);
-        const won = this.player.dist >= total && this.player.dist >= this.rival.dist;
+        const won = !this.rival.finished; // player crossed first
         const accuracy = this.correct / Math.max(1, this.correct + this.wrong);
         const stars = RaceMath.starsFor(won, accuracy);
-        // score, updateSkill, recordGameCompletion('space-race', ...),
-        // game.showResultScreen({...}) — mirror cosmic-runner's results shape
+        // score, updateSkill(accuracy, wpm, letters, true /* finishing = victory
+        // for skill/XP purposes */), recordGameCompletion('space-race', score,
+        // stars, timeSpent, true), then:
+        this.game.showResultScreen({
+            victory: won,
+            title: won ? '🏆 YOU WON THE RACE!' : '🏁 RACE COMPLETE!',
+            subtitle: won ? null : '🛸 Zorp beat you to the line — rematch?',
+            stars, score: this.score,
+            accuracy: Math.round(accuracy * 100),
+            maxCombo: this.maxCombo, wpm: this.wpm
+        });
     }
 
     draw(ctx) {
@@ -419,7 +462,12 @@ class WarpRacerLevel {
     getHUD() { return { skipGlobalHUD: true }; }
     pause() { this.pausedAt = performance.now(); }
     resume() { /* shift timers by pause duration, matching existing levels */ }
-    cleanup() { this.warp && this.warp.destroy(); }
+    cleanup() {
+        this.destroyed = true; // guards the async ShipScene.create resolution
+        this.warp && this.warp.destroy();
+        this.ships && this.ships.destroy();
+        this.bgCanvas && (this.bgCanvas.style.display = ''); // restore starfield
+    }
 }
 window.WarpRacerLevel = WarpRacerLevel;
 ```
@@ -427,7 +475,7 @@ window.WarpRacerLevel = WarpRacerLevel;
 
 - [ ] **Step 2: Wire into the app.** In `src/index.tsx` add before ui.js:
 ```html
-<script src="/static/game/levels/warp-racer/race-math.js"></script>
+<script type="module" src="/static/game/levels/warp-racer/race-math.js"></script>
 <script src="/static/game/levels/warp-racer/warp-shader.js"></script>
 <script src="/static/game/levels/warp-racer/warp-racer.js"></script>
 ```
@@ -437,7 +485,25 @@ case 'space-race':
     this.currentLevel = new WarpRacerLevel(this);
     break;
 ```
-In `ui.js` levels array, update the space-race entry: name `'Warp Racer'`, description `'Race an alien rival at warp speed! Type words to fire your thrusters and win!'`, remove `comingSoon: true` (keep `difficulty: 3`).
+In `ui.js`, four small edits:
+1. Levels array (`ui.js:402-409`): name `'Warp Racer'`, description `'Race an alien rival at warp speed! Type words to fire your thrusters and win!'`, remove `comingSoon: true` (keep `difficulty: 3`).
+2. `getLevelTips` (`ui.js:642-662`): add
+```js
+'Warp Racer': [
+    'Type the word shown to fire your thrusters — speed comes from YOU!',
+    'Watch out: incoming asteroids must be typed before they hit!',
+    'Build combos for power-ups: Nitro Surge, Star Shield, Hyperdrive!',
+    'Press SPACE to fire a ready power-up!',
+    'Beat your rival across the finish line to win!',
+    'Press ESC to pause the game'
+],
+```
+3. `showResultScreen` (`ui.js:829-832`): honor optional overrides so a lost race isn't rendered as "💥 MISSION FAILED" (codex finding — verified hardcoded):
+```js
+${results.title || (results.victory ? '🎉 MISSION COMPLETE!' : '💥 MISSION FAILED')}
+```
+and `const subtitle = results.subtitle || <existing logic>;`
+4. `showResultScreen` stats block: append a WPM stat when `results.wpm !== undefined` (same `result-stat` markup pattern as the existing accuracy/combo stats, `data-suffix=" wpm"`).
 
 - [ ] **Step 3: Playtest via playwright.** `npm run dev`; drive with playwright-cli: create profile (or pre-seed localStorage `cosmicTyper_profile` with an unlocked space-race), start Warp Racer, inject keystrokes for the displayed word (read it from a `window.game.currentLevel.currentWord` evaluate), simulate ~25 WPM for 60s. Screenshot: countdown, mid-race, asteroid encounter, photo-finish, results. Verify: race completes, stars match performance, no console errors, pause/ESC works mid-race.
 
@@ -460,7 +526,7 @@ git commit -m "Add playable Warp Racer level (Level 3) core loop"
 **Interfaces:**
 - Consumes: models from Task 1; `level.playerState = {speedNorm, banking, worldOffset}` and `level.rivalGap` from Task 4.
 - Produces: `window.ShipScene`:
-  - `ShipScene.create(container)` → Promise<shipScene> — lazily `await import('three')` etc.; creates `<canvas id="ship-canvas">` inserted ABOVE `#warp-canvas`, BELOW `#background-canvas`... (order check: insert immediately after warp-canvas). Resolves with `.mode = '3d'`; on any load/GL failure resolves with `.mode = 'sprite'` (never rejects).
+  - `ShipScene.create(container, game)` → Promise<shipScene> — `game` gives the watchdog access to `game.player.setSetting/getSetting` (codex finding). Lazily `await import('three')` etc.; creates `<canvas id="ship-canvas">` with `z-index: 1`, inserted immediately AFTER `#warp-canvas` (paints above it, below `#game-canvas` at z-index 2). Owns its window resize listener (renderer.setSize), removed in `destroy()`. Resolves with `.mode = '3d'`; on any load/GL failure resolves with `.mode = 'sprite'` (never rejects).
   - `.update(dt, playerState, rivalGap)` — positions/banks both ships, renders. In sprite mode this is a no-op and `.drawSprites(ctx, playerState, rivalGap)` is called by the level inside its 2D `draw()` instead.
   - `.fps` — rolling average, read by the watchdog.
   - `.forceSpriteMode()` — tears down GL, switches to atlas.
@@ -487,8 +553,15 @@ git commit -m "Add playable Warp Racer level (Level 3) core loop"
   - Lighting: one directional + one ambient. No shadows.
 - [ ] **Step 3: Generate sprite atlases offline.** Extend `scratchpad/glb-check.html`: render each ship at the chase-view angle at 9 banking rotations (-20°…+20°), 512×512 transparent canvas each, `canvas.toBlob` download; pack the 9 frames into a 3×3 atlas with ImageMagick (`magick montage -tile 3x3 -geometry +0+0 -background none frames*.png atlas.png`, then `magick atlas.png -quality 85 player-ship-atlas.webp`). Repeat for rival. Expected ≤ 300 KB each.
 - [ ] **Step 4: Sprite mode + watchdog.** In sprite mode the level calls `shipScene.drawSprites(ctx, ...)` which `drawImage`s the correct banking frame at the same screen positions. Watchdog inside ShipScene: after 5s in 3d mode, if rolling fps < 45 → `forceSpriteMode()`, persist via `game.player.setSetting('warpRacerSpriteMode', true)`; on next `create()`, honor the setting and skip 3D entirely.
-- [ ] **Step 5: Wire into level.** `start()`: `ShipScene.create(...).then(s => this.ships = s)` (race starts without waiting; ships pop in when ready — countdown covers the load). `update()`: `this.ships?.update(...)`. `draw()`: sprite-mode branch. `cleanup()`: `this.ships?.destroy()`.
-- [ ] **Step 6: Playwright verification.** Same drive as Task 4 Step 3, now screenshot: ships visible in chase view over the warp tunnel, banking during thrust bursts, rival slides ahead/behind with the gap. Then force `forceSpriteMode()` via console, screenshot again — game still fully playable and good-looking. Check fps log ≥ 55 on dev machine in 3d mode.
+- [ ] **Step 5: Wire into level.** Kick off loading in the level CONSTRUCTOR (not `start()`) — `showLevelIntro`'s 3s tips + 5s countdown run between the two, covering the CDN/model load:
+```js
+ShipScene.create(document.getElementById('game-container'), game).then(s => {
+    if (this.destroyed) { s.destroy(); return; } // quit/restart during load (codex finding)
+    this.ships = s;
+});
+```
+`update()`: `this.ships?.update(...)`. `draw()`: sprite-mode branch. `cleanup()`: sets `this.destroyed = true` then `this.ships?.destroy()` (already in Task 4's cleanup).
+- [ ] **Step 6: Playwright verification.** Same drive as Task 4 Step 3, now screenshot: ships visible in chase view over the warp tunnel, banking during thrust bursts, rival slides ahead/behind with the gap. Check fps log ≥ 55 on dev machine in 3d mode. Then failure paths: (a) force `forceSpriteMode()` via console, screenshot — fully playable and good-looking; (b) `warp.gl.getExtension('WEBGL_lose_context').loseContext()` mid-race — no crash, starfield fallback appears; (c) restart the level immediately after starting (before models load) — no orphan canvases in the DOM (`document.querySelectorAll('#ship-canvas,#warp-canvas').length` matches expectations).
 - [ ] **Step 7: Commit** — `git add -A && git commit -m "Add 3D ship layer with sprite fallback for Warp Racer"`.
 
 ---
@@ -539,7 +612,7 @@ Listen-check by file size sanity + playing in the browser during the playwright 
 
 - [ ] **Step 1:** Full `node --test tests/` green; full playwright run-through: fresh profile → assessment → play Asteroid Defense (regression: levels 1–2 untouched) → unlock chain → Warp Racer full race → results → achievements fire (`first_complete_space-race` needs adding to `ACHIEVEMENTS` in player.js — add `'first_complete_space-race': { name: 'Speed Demon', description: 'Complete Warp Racer', icon: '🏎️' }` and `'perfect_space-race': { name: 'Warp Champion', description: 'Get 3 stars on Warp Racer', icon: '🏆' }`).
 - [ ] **Step 2:** `npm run build` succeeds; check `dist/` total size delta (< ~10 MB added).
-- [ ] **Step 3:** Update README.md: add Warp Racer to features/game modes (three game modes now).
+- [ ] **Step 3:** Update README.md: add Warp Racer to features/game modes (three game modes now), plus a Credits section attributing the two ship models (ASK USER for source links/licenses — codex finding: provenance unrecorded; models came from user's Downloads).
 - [ ] **Step 4:** Final commit. Offer the user the playtest.
 
 ---
