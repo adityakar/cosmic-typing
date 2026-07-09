@@ -60,6 +60,9 @@ class AudioManagerClass {
             powerUpNew: '/static/audio/power_up.wav',
             typeLock: '/static/audio/type_lock.wav',
             bossDestruction: '/static/audio/boss_destruction.wav',
+            // Warp Racer (Level 3) sounds
+            warpEngineLoop: '/static/audio/warp_engine_loop.mp3',
+            warpNitro: '/static/audio/warp_nitro.mp3',
             // Music/voice (HTML5 Audio - streamed)
             // Using opus format for better compression and wide browser support
             backgroundMusic: '/static/audio/background_music.opus',
@@ -152,7 +155,10 @@ class AudioManagerClass {
             scatterLaser: this.audioFiles.scatterLaser,
             powerUpNew: this.audioFiles.powerUpNew,
             typeLock: this.audioFiles.typeLock,
-            bossDestruction: this.audioFiles.bossDestruction
+            bossDestruction: this.audioFiles.bossDestruction,
+            // Warp Racer (Level 3) sounds
+            warpEngineLoop: this.audioFiles.warpEngineLoop,
+            warpNitro: this.audioFiles.warpNitro
         };
 
         const loadPromises = Object.entries(effectFiles).map(async ([name, url]) => {
@@ -600,6 +606,54 @@ class AudioManagerClass {
     playHover() {
         if (!this.enabled || !this.ctx) return;
         this.playTone(400, 0.03, 'sine', 0.1);
+    }
+
+    // === WARP RACER (Level 3) ===
+
+    playWarpNitro() {
+        if (!this.enabled || !this.sfxEnabled) return;
+        if (this.soundsLoaded && this.soundBuffers.warpNitro) {
+            this.playBuffer('warpNitro', 0.7);
+        } else {
+            this.playRocketBoost();
+        }
+    }
+
+    // Looping engine hum whose volume tracks ship speed
+    startEngineLoop() {
+        if (!this.enabled || !this.ctx || this.engineSource) return;
+        if (!this.soundBuffers.warpEngineLoop) return; // silently skip if missing
+        try {
+            const source = this.ctx.createBufferSource();
+            source.buffer = this.soundBuffers.warpEngineLoop;
+            source.loop = true;
+            const gain = this.ctx.createGain();
+            gain.gain.value = 0;
+            source.connect(gain);
+            gain.connect(this.sfxGain);
+            source.start(0);
+            this.engineSource = source;
+            this.engineGain = gain;
+        } catch (e) {
+            console.warn('Engine loop failed:', e);
+        }
+    }
+
+    setEngineIntensity(norm) {
+        if (!this.engineGain || !this.ctx) return;
+        const target = this.sfxEnabled ? Math.min(1, norm) * 0.45 : 0;
+        this.engineGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+    }
+
+    stopEngineLoop() {
+        if (!this.engineSource) return;
+        try {
+            this.engineSource.stop();
+            this.engineSource.disconnect();
+            this.engineGain.disconnect();
+        } catch (e) { /* already stopped */ }
+        this.engineSource = null;
+        this.engineGain = null;
     }
 
     // Rocket boost sound - uses loaded audio file

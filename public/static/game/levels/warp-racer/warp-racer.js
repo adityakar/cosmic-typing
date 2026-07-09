@@ -70,6 +70,7 @@ class WarpRacerLevel {
         this.timeScale = 1;
 
         this.state = 'racing';
+        AudioManager.startEngineLoop();
         this.notify('GO!', '#7fff7f', 1.2, true);
         this.nextWord();
     }
@@ -214,7 +215,7 @@ class WarpRacerLevel {
             this.game.screenShake.start(8, 300);
             this.game.particles.explosion(x, y + 30, { count: 25, color: '#ffdd44' });
             this.notify('⚡ NITRO SURGE!', '#ffdd44', 1.6, true);
-            AudioManager.playRocketBoost();
+            AudioManager.playWarpNitro();
         }
     }
 
@@ -274,6 +275,7 @@ class WarpRacerLevel {
             this.warp.setSpeed(this.player.speed / C.MAX_SPEED + overdrive);
             this.warp.render(time);
         }
+        AudioManager.setEngineIntensity(this.player.speed / C.MAX_SPEED);
         if (this.ships) {
             this.ships.update(dt, this.shipState(), this.player.dist - this.rival.dist);
         }
@@ -319,6 +321,7 @@ class WarpRacerLevel {
 
     finishRace() {
         this.state = 'finished';
+        AudioManager.stopEngineLoop();
         const won = !this.rival.finished;
         const accuracy = this.correct / Math.max(1, this.correct + this.wrong);
         const minutes = this.raceTime / 60;
@@ -643,11 +646,15 @@ class WarpRacerLevel {
 
     getHUD() { return { skipGlobalHUD: true }; }
 
-    pause() { /* raceTime timers freeze automatically (update not called) */ }
+    pause() {
+        // raceTime timers freeze automatically (update not called)
+        AudioManager.setEngineIntensity(0);
+    }
     resume() { }
 
     cleanup() {
         this.destroyed = true;
+        AudioManager.stopEngineLoop();
         if (this.warp) this.warp.destroy();
         if (this.ships) this.ships.destroy();
         if (this.bgCanvas) this.bgCanvas.style.display = '';
