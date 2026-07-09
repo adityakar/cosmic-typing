@@ -401,11 +401,10 @@ class GameUI {
             },
             {
                 id: 'space-race',
-                name: 'Space Race',
+                name: 'Warp Racer',
                 icon: '🏎️',
-                description: 'Coming Soon! Race against alien pilots through an asteroid field!',
-                difficulty: 3,
-                comingSoon: true
+                description: 'Race an alien rival at warp speed! Type words to fire your thrusters and win!',
+                difficulty: 3
             },
             {
                 id: 'robot-builder',
@@ -656,6 +655,14 @@ class GameUI {
                 'Press SPACE to jump over obstacles!',
                 'Reach the finish flag to complete each wave!',
                 'Press ESC to pause the game'
+            ],
+            'Warp Racer': [
+                'Type the word shown to fire your thrusters — speed comes from YOU!',
+                'Watch out: incoming asteroids must be typed before they hit!',
+                'Build combos for power-ups: Nitro Surge, Star Shield, Hyperdrive!',
+                'Press SPACE to fire a ready power-up!',
+                'Beat your rival across the finish line to win!',
+                'Press ESC to pause the game'
             ]
         };
         return tips[levelName] || ['Type the letters as fast as you can!', 'Press ESC to pause the game'];
@@ -807,14 +814,16 @@ class GameUI {
             </span>`
         ).join('');
 
-        // Encouraging message based on performance
-        let subtitle = '';
-        if (results.victory) {
-            if (results.stars === 3) subtitle = '🏆 PERFECT! You\'re amazing!';
-            else if (results.stars === 2) subtitle = '⭐ Great job! Can you get 3 stars?';
-            else subtitle = '👍 Nice work! Keep practicing!';
-        } else {
-            subtitle = '💪 Don\'t give up! You can do it!';
+        // Encouraging message based on performance (levels can override)
+        let subtitle = results.subtitle || '';
+        if (!subtitle) {
+            if (results.victory) {
+                if (results.stars === 3) subtitle = '🏆 PERFECT! You\'re amazing!';
+                else if (results.stars === 2) subtitle = '⭐ Great job! Can you get 3 stars?';
+                else subtitle = '👍 Nice work! Keep practicing!';
+            } else {
+                subtitle = '💪 Don\'t give up! You can do it!';
+            }
         }
 
         // Show waves completed if available
@@ -827,7 +836,7 @@ class GameUI {
         this.overlay.innerHTML = `
             <div class="result-screen">
                 <h2 class="${results.victory ? 'victory' : 'defeat'}">
-                    ${results.victory ? '🎉 MISSION COMPLETE!' : '💥 MISSION FAILED'}
+                    ${results.title || (results.victory ? '🎉 MISSION COMPLETE!' : '💥 MISSION FAILED')}
                 </h2>
                 <p class="result-subtitle">${subtitle}</p>
                 
@@ -841,6 +850,11 @@ class GameUI {
                         <div class="label">Score</div>
                     </div>
                     ${waveInfo}
+                    ${results.wpm !== undefined ? `
+                    <div class="result-stat" data-stat="wpm">
+                        <div class="value" data-target="${results.wpm}" data-suffix=" wpm">0 wpm</div>
+                        <div class="label">Speed</div>
+                    </div>` : ''}
                     <div class="result-stat" data-stat="accuracy">
                         <div class="value" data-target="${results.accuracy}" data-suffix="%">0%</div>
                         <div class="label">Accuracy</div>

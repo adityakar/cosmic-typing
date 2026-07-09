@@ -1,0 +1,537 @@
+// ============================================
+// WARP RACER - Level 3 (id: 'space-race')
+// Typing words = thrust. Race a rubber-banded alien rival
+// through the warp tunnel. The player always finishes; the
+// rival decides the stars, never a fail state.
+// ============================================
+
+class WarpRacerLevel {
+    constructor(game) {
+        this.game = game;
+        this.id = 'space-race';
+        this.name = 'Warp Racer';
+        this.icon = '🏎️';
+        this.description = 'Race an alien rival through the warp tunnel! Type words to fire your thrusters!';
+
+        this.canvas = game.gameCanvas;
+        this.state = 'ready'; // ready | racing | finished
+
+        // Kick off the 3D ship layer load now — the level intro (tips +
+        // countdown, ~8s) runs before start(), covering the CDN/model load.
+        this.destroyed = false;
+        this.ships = null;
+        if (typeof ShipScene !== 'undefined') {
+            ShipScene.create(document.getElementById('game-container'), game).then((s) => {
+                if (this.destroyed) { s.destroy(); return; }
+                this.ships = s;
+            });
+        }
+    }
+
+    start() {
+        // GameUI.showLevelIntro already ran tips + 5s countdown + "GO!"
+        // before calling start() — go straight to racing.
+        const container = document.getElementById('game-container');
+        this.bgCanvas = document.getElementById('background-canvas');
+        this.bgCanvas.style.display = 'none'; // warp shader replaces starfield
+        this.warp = new WarpShaderLayer(container);
+        if (!this.warp.ok) this.bgCanvas.style.display = ''; // starfield fallback
+
+        const difficulty = this.game.player.getDifficulty();
+        this.legs = RaceMath.legDistances(difficulty);
+        this.totalDist = this.legs.reduce((a, b) => a + b, 0);
+        this.legIndex = 0;
+
+        this.player = { dist: 0, speed: 0, avgSpeed: 30 };
+        this.rival = { dist: 0, speed: 0, finished: false, finishTime: 0 };
+
+        this.score = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.correct = 0;
+        this.wrong = 0;
+        this.raceTime = 0;          // accumulated dt → pause-safe timers
+        this.thrustLockUntil = 0;   // raceTime seconds
+        this.banking = 0;           // -1..1, fed to ship layer
+
+        this.currentWord = '';
+        this.wordIndex = 0;
+        this.asteroid = null;
+        this.nextAsteroidAt = this.asteroidDelay() * 1.5; // extra grace at start
+
+        this.notifications = [];    // {text, color, life, maxLife, big}
+        this.powerUps = { nitro: false, shield: false, hyper: false }; // ready flags
+        this.nitroUntil = 0;
+        this.hyperUntil = 0;
+
+        this.state = 'racing';
+        this.notify('GO!', '#7fff7f', 1.2, true);
+        this.nextWord();
+    }
+
+    // ---------- words ----------
+
+    nextWord() {
+        const difficulty = this.game.player.getDifficulty();
+        let word = WordDictionary.getRandomWord(difficulty);
+        // avoid immediate repeats
+        if (word === this.currentWord) word = WordDictionary.getRandomWord(difficulty);
+        this.currentWord = word;
+        this.wordIndex = 0;
+    }
+
+    asteroidDelay() {
+        const [lo, hi] = this.game.player.getDifficulty() === 'beginner'
+            ? RaceMath.CONSTANTS.ASTEROID_INTERVAL
+            : [8, 14];
+        return Utils.random(lo, hi);
+    }
+
+    spawnAsteroid() {
+        const words = WordDictionary.getThemedWords('space', 'beginner'); // short words
+        this.asteroid = {
+            word: Utils.randomChoice(words),
+            index: 0,
+            spawnTime: this.raceTime,
+            arrivalAt: this.raceTime + RaceMath.CONSTANTS.ASTEROID_ARRIVAL,
+            wobble: Math.random() * 10
+        };
+        this.notify('⚠ INCOMING ASTEROID!', '#ffb347', 1.6, true);
+        AudioManager.playWarning();
+    }
+
+    // ---------- input ----------
+
+    handleKeyPress(key) {
+        if (this.state !== 'racing') return;
+        if (key === ' ' || key === 'Shift') { this.firePowerUp(); return; }
+
+        // Asteroid takes priority, but the main word's progress is preserved
+        // (dimmed on screen, resumes untouched afterwards).
+        const onAsteroid = !!this.asteroid;
+        const word = onAsteroid ? this.asteroid.word : this.currentWord;
+        const idx = onAsteroid ? this.asteroid.index : this.wordIndex;
+        const expected = word[idx];
+        const correct = key.toUpperCase() === expected;
+        this.game.player.recordLetterPerformance(expected, correct);
+
+        if (!correct) {
+            this.wrong++;
+            this.combo = 0;
+            this.thrustLockUntil = this.raceTime + RaceMath.CONSTANTS.THRUST_LOCK;
+            AudioManager.playWrong();
+            return;
+        }
+
+        this.correct++;
+        if (this.raceTime >= this.thrustLockUntil) {
+            this.player.speed = RaceMath.applyThrust(this.player.speed, 'letter');
+        }
+        this.banking = Utils.clamp(this.banking + (Math.random() < 0.5 ? -0.25 : 0.25), -1, 1);
+        AudioManager.playCorrect();
+
+        if (onAsteroid) {
+            this.asteroid.index++;
+            if (this.asteroid.index >= this.asteroid.word.length) this.destroyAsteroid();
+        } else {
+            this.wordIndex++;
+            if (this.wordIndex >= this.currentWord.length) this.completeWord();
+        }
+    }
+
+    completeWord() {
+        this.player.speed = RaceMath.applyThrust(this.player.speed, 'word');
+        this.combo++;
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+        const multiplier = 1 + Math.floor(this.combo / 5) * 0.5;
+        const points = Math.round(this.currentWord.length * 10 * multiplier);
+        this.score += points;
+
+        const { x, y } = this.shipPos();
+        this.game.showScorePopup(x, y - 60, points);
+        this.game.particles.explosion(x, y + 20, { count: 14, color: '#66ccff' });
+        AudioManager.playRocketBoost();
+
+        if (this.combo === 10) this.game.checkAchievement('combo_10');
+        if (this.combo === 25) this.game.checkAchievement('combo_25');
+        if (this.combo === 50) this.game.checkAchievement('combo_50');
+        this.updatePowerUps();
+        this.nextWord();
+    }
+
+    destroyAsteroid() {
+        const pos = this.asteroidPos();
+        this.score += 50;
+        this.game.showScorePopup(pos.x, pos.y, 50);
+        this.game.particles.explosion(pos.x, pos.y, { count: 24, color: '#ffb347' });
+        this.game.screenShake.start(5, 150);
+        AudioManager.playExplosion();
+        this.asteroid = null;
+        this.nextAsteroidAt = this.raceTime + this.asteroidDelay();
+    }
+
+    // Power-ups are fully implemented in the polish pass.
+    updatePowerUps() {}
+    firePowerUp() {}
+
+    // ---------- update ----------
+
+    update(dt, time) {
+        if (this.state !== 'racing') {
+            this.warp && this.warp.render(time);
+            return;
+        }
+
+        const C = RaceMath.CONSTANTS;
+        this.raceTime += dt;
+
+        // player physics
+        const noDecay = this.raceTime < this.nitroUntil || this.raceTime < this.hyperUntil;
+        if (!noDecay) this.player.speed = RaceMath.decay(this.player.speed, dt);
+        this.player.avgSpeed = this.player.avgSpeed * 0.995 + this.player.speed * 0.005;
+        this.player.dist += this.player.speed * dt;
+        this.banking *= Math.pow(0.25, dt); // ease banking back to level
+
+        // rival: rubber-bands, parks at the finish line
+        this.rival.speed = RaceMath.rivalSpeed(this.player.dist, this.rival.dist, this.player.avgSpeed);
+        this.rival.dist = Math.min(this.totalDist, this.rival.dist + this.rival.speed * dt);
+        if (this.rival.dist >= this.totalDist && !this.rival.finished) {
+            this.rival.finished = true;
+            this.notify('Zorp crossed the line! Catch up!', '#ff7f7f', 2.2, false);
+        }
+
+        // warp visuals track speed
+        if (this.warp) {
+            this.warp.setSpeed(this.player.speed / C.MAX_SPEED);
+            this.warp.render(time);
+        }
+        if (this.ships) {
+            this.ships.update(dt, this.shipState(), this.player.dist - this.rival.dist);
+        }
+
+        // leg progression
+        const legEnd = this.legs.slice(0, this.legIndex + 1).reduce((a, b) => a + b, 0);
+        if (this.legIndex < this.legs.length - 1 && this.player.dist >= legEnd) {
+            this.legIndex++;
+            this.notify(`LEG ${this.legIndex} COMPLETE!`, '#7fdfff', 2.0, true);
+            AudioManager.playStarCollect();
+        }
+
+        // asteroid lifecycle (never in the final 15% of the race)
+        if (!this.asteroid && this.raceTime >= this.nextAsteroidAt
+            && this.player.dist < this.totalDist * 0.85) {
+            this.spawnAsteroid();
+        }
+        if (this.asteroid && this.raceTime >= this.asteroid.arrivalAt) {
+            // impact: speed penalty, asteroid tumbles past — nothing else lost
+            this.player.speed = RaceMath.applyThrust(this.player.speed, 'penalty');
+            const pos = this.asteroidPos();
+            this.game.particles.explosion(pos.x, pos.y, { count: 10, color: '#888888' });
+            this.game.flashScreen('#ff8844');
+            this.game.screenShake.start(8, 250);
+            AudioManager.playMetallicImpact();
+            this.notify('Bumped! Keep typing!', '#ffb347', 1.5, false);
+            this.asteroid = null;
+            this.nextAsteroidAt = this.raceTime + this.asteroidDelay();
+        }
+
+        // finish: only the PLAYER crossing ends the race
+        if (this.player.dist >= this.totalDist) this.finishRace();
+
+        this.updateNotifications(dt);
+    }
+
+    finishRace() {
+        this.state = 'finished';
+        const won = !this.rival.finished;
+        const accuracy = this.correct / Math.max(1, this.correct + this.wrong);
+        const minutes = this.raceTime / 60;
+        const wpm = Math.round((this.correct / 5) / Math.max(minutes, 0.1));
+        const stars = RaceMath.starsFor(won, accuracy);
+
+        if (won) {
+            AudioManager.playLevelComplete();
+            this.game.particles.confetti(0, 0, this.canvas.width, { count: 150 });
+        } else {
+            AudioManager.playStarCollect(); // finishing still sounds positive
+        }
+        this.game.screenShake.start(10, 300);
+
+        this.game.player.updateSkill(accuracy, wpm, this.correct + this.wrong, true);
+        this.game.player.recordGameCompletion(this.id, this.score, stars, this.raceTime, true);
+
+        setTimeout(() => {
+            this.game.showResultScreen({
+                victory: won,
+                title: won ? '🏆 YOU WON THE RACE!' : '🏁 RACE COMPLETE!',
+                subtitle: won ? null : '🛸 Zorp beat you to the line — rematch?',
+                stars,
+                score: this.score,
+                accuracy: Math.round(accuracy * 100),
+                maxCombo: this.maxCombo,
+                wpm,
+                timeElapsed: this.raceTime
+            });
+        }, won ? 2000 : 1200);
+    }
+
+    // ---------- drawing (2D layer: HUD, asteroid, banners) ----------
+
+    shipPos() {
+        return { x: this.canvas.width * 0.5, y: this.canvas.height * 0.72 };
+    }
+
+    shipState() {
+        return {
+            speedNorm: this.player.speed / RaceMath.CONSTANTS.MAX_SPEED,
+            banking: this.banking,
+            nitro: this.raceTime < this.nitroUntil || this.raceTime < this.hyperUntil
+        };
+    }
+
+    asteroidPos() {
+        // drifts from upper-right toward the ship over its lifetime
+        const a = this.asteroid;
+        const t = Utils.clamp(
+            (this.raceTime - a.spawnTime) / (a.arrivalAt - a.spawnTime), 0, 1);
+        const ship = this.shipPos();
+        const startX = this.canvas.width * 0.82;
+        const startY = this.canvas.height * 0.18;
+        return {
+            x: Utils.lerp(startX, ship.x + 40, Utils.easeInOutQuad(t))
+                + Math.sin(this.raceTime * 2 + a.wobble) * 12,
+            y: Utils.lerp(startY, ship.y - 20, Utils.easeInOutQuad(t)),
+            r: Utils.lerp(26, 46, t)
+        };
+    }
+
+    draw(ctx) {
+        if (this.state === 'ready') return;
+        const W = this.canvas.width, H = this.canvas.height;
+
+        // In sprite fallback mode the ships are drawn on this 2D canvas
+        if (this.ships && this.ships.mode === 'sprite') {
+            this.ships.drawSprites(ctx, this.shipState(), this.player.dist - this.rival.dist);
+        }
+
+        this.drawAsteroid(ctx);
+        this.drawWordPanel(ctx, W, H);
+        this.drawProgressBar(ctx, W);
+        this.drawTopHUD(ctx, W);
+        this.drawNotifications(ctx, W, H);
+    }
+
+    drawWordPanel(ctx, W, H) {
+        const word = this.asteroid ? this.asteroid.word : this.currentWord;
+        const idx = this.asteroid ? this.asteroid.index : this.wordIndex;
+        const dimmedMain = !!this.asteroid;
+
+        const letterW = 42;
+        const panelW = Math.max(word.length * letterW + 70, 260);
+        const panelH = 88;
+        const px = W / 2 - panelW / 2;
+        const py = H - panelH - 26;
+
+        ctx.save();
+        // panel
+        ctx.fillStyle = this.asteroid ? 'rgba(60,35,5,0.82)' : 'rgba(10,15,40,0.82)';
+        ctx.strokeStyle = this.asteroid ? '#ffb347' : '#4477ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(px, py, panelW, panelH, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // label
+        ctx.font = '600 13px Exo 2, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = this.asteroid ? '#ffb347' : '#88aaff';
+        ctx.fillText(this.asteroid ? '⚠ DESTROY THE ASTEROID!' : 'TYPE TO THRUST', W / 2, py + 20);
+
+        // letters
+        ctx.font = '800 38px Orbitron, monospace';
+        const startX = W / 2 - ((word.length - 1) * letterW) / 2;
+        for (let i = 0; i < word.length; i++) {
+            const x = startX + i * letterW;
+            if (i < idx) {
+                ctx.fillStyle = '#5aff8a';
+            } else if (i === idx) {
+                // highlight box behind the current letter
+                ctx.fillStyle = 'rgba(255,255,255,0.16)';
+                ctx.beginPath();
+                ctx.roundRect(x - letterW / 2 + 4, py + 32, letterW - 8, 46, 6);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+            } else {
+                ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            }
+            ctx.fillText(word[i], x, py + 68);
+        }
+
+        // dimmed main word reminder while an asteroid is active
+        if (dimmedMain && this.currentWord) {
+            ctx.font = '600 16px Orbitron, monospace';
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            const done = this.currentWord.slice(0, this.wordIndex);
+            const rest = this.currentWord.slice(this.wordIndex);
+            ctx.fillText(`next: ${done.toLowerCase()}${rest}`, W / 2, py - 10);
+        }
+        ctx.restore();
+    }
+
+    drawProgressBar(ctx, W) {
+        const barW = Math.min(W * 0.6, 640);
+        const bx = W / 2 - barW / 2;
+        const by = 64;
+
+        ctx.save();
+        // track with leg ticks
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + barW, by);
+        ctx.stroke();
+        let acc = 0;
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        for (const leg of this.legs.slice(0, -1)) {
+            acc += leg;
+            const tx = bx + (acc / this.totalDist) * barW;
+            ctx.fillRect(tx - 1, by - 7, 2, 14);
+        }
+        // finish flag
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏁', bx + barW + 14, by + 6);
+
+        // racers
+        const px = bx + (this.player.dist / this.totalDist) * barW;
+        const rx = bx + (this.rival.dist / this.totalDist) * barW;
+        ctx.fillText('🛸', rx, by - 10);
+        ctx.fillText('🚀', px, by + 18);
+
+        // gap label
+        const gap = Math.round(this.player.dist - this.rival.dist);
+        ctx.font = '600 13px Exo 2, sans-serif';
+        ctx.fillStyle = gap >= 0 ? '#5aff8a' : '#ff9a7f';
+        ctx.fillText(gap >= 0 ? `${gap}m ahead` : `${-gap}m behind`, W / 2, by + 40);
+        ctx.restore();
+    }
+
+    drawTopHUD(ctx, W) {
+        ctx.save();
+        ctx.font = '700 18px Orbitron, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`⭐ ${Utils.formatNumber(this.score)}`, 20, 34);
+
+        if (this.combo >= 2) {
+            ctx.fillStyle = this.combo >= 10 ? '#ffdd44' : '#7fdfff';
+            ctx.fillText(`🔥 x${this.combo}`, 20, 62);
+        }
+
+        // speed bar (right side)
+        const sw = 140, sx = W - sw - 24, sy = 26;
+        const norm = this.player.speed / RaceMath.CONSTANTS.MAX_SPEED;
+        ctx.fillStyle = 'rgba(255,255,255,0.15)';
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sw, 12, 6);
+        ctx.fill();
+        const grad = ctx.createLinearGradient(sx, 0, sx + sw, 0);
+        grad.addColorStop(0, '#44aaff');
+        grad.addColorStop(1, '#aa66ff');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sw * Utils.clamp(norm, 0.02, 1), 12, 6);
+        ctx.fill();
+        ctx.font = '600 12px Exo 2, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#bbccff';
+        ctx.fillText(`SPEED ${Math.round(this.player.speed)}`, sx + sw, sy + 28);
+        ctx.restore();
+    }
+
+    drawAsteroid(ctx) {
+        if (!this.asteroid) return;
+        const { x, y, r } = this.asteroidPos();
+        const a = this.asteroid;
+
+        ctx.save();
+        // rock body
+        ctx.fillStyle = '#6b5d52';
+        ctx.strokeStyle = '#3d332c';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // craters
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.beginPath();
+        ctx.arc(x - r * 0.3, y - r * 0.2, r * 0.22, 0, Math.PI * 2);
+        ctx.arc(x + r * 0.35, y + r * 0.25, r * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+
+        // word label above
+        ctx.font = '800 22px Orbitron, monospace';
+        ctx.textAlign = 'center';
+        const done = a.word.slice(0, a.index);
+        const rest = a.word.slice(a.index);
+        const total = ctx.measureText(a.word).width;
+        ctx.fillStyle = 'rgba(10,15,40,0.8)';
+        ctx.beginPath();
+        ctx.roundRect(x - total / 2 - 10, y - r - 40, total + 20, 32, 8);
+        ctx.fill();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#5aff8a';
+        ctx.fillText(done, x - total / 2, y - r - 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(rest, x - total / 2 + ctx.measureText(done).width, y - r - 16);
+        ctx.restore();
+    }
+
+    // ---------- notifications ----------
+
+    notify(text, color, life, big) {
+        this.notifications.push({ text, color, life, maxLife: life, big });
+    }
+
+    updateNotifications(dt) {
+        this.notifications.forEach(n => { n.life -= dt; });
+        this.notifications = this.notifications.filter(n => n.life > 0);
+    }
+
+    drawNotifications(ctx, W, H) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        let y = H * 0.3;
+        for (const n of this.notifications) {
+            const alpha = Math.min(1, n.life / 0.4);
+            const pop = 1 + Math.max(0, (n.life / n.maxLife) - 0.85) * 3;
+            ctx.font = `800 ${Math.round((n.big ? 42 : 20) * pop)}px Orbitron, monospace`;
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = n.color;
+            ctx.shadowColor = n.color;
+            ctx.shadowBlur = 18;
+            ctx.fillText(n.text, W / 2, y);
+            y += n.big ? 56 : 30;
+        }
+        ctx.restore();
+    }
+
+    // ---------- lifecycle ----------
+
+    getHUD() { return { skipGlobalHUD: true }; }
+
+    pause() { /* raceTime timers freeze automatically (update not called) */ }
+    resume() { }
+
+    cleanup() {
+        this.destroyed = true;
+        if (this.warp) this.warp.destroy();
+        if (this.ships) this.ships.destroy();
+        if (this.bgCanvas) this.bgCanvas.style.display = '';
+    }
+}
+
+window.WarpRacerLevel = WarpRacerLevel;

@@ -153,6 +153,9 @@ class CosmicTyper {
             case 'cosmic-runner':
                 this.currentLevel = new RocketLaunchLevel(this);
                 break;
+            case 'space-race':
+                this.currentLevel = new WarpRacerLevel(this);
+                break;
             default:
                 console.error('Unknown level:', levelId);
                 return;
@@ -214,6 +217,7 @@ class CosmicTyper {
 
     restartLevel() {
         if (this.currentLevelId) {
+            if (this.currentLevel?.cleanup) this.currentLevel.cleanup();
             this.ui.clear();
             this.particles.clear();
             this.startLevel(this.currentLevelId);
@@ -221,6 +225,7 @@ class CosmicTyper {
     }
 
     quitToMenu() {
+        if (this.currentLevel?.cleanup) this.currentLevel.cleanup();
         this.state = 'menu';
         this.currentLevel = null;
         this.currentLevelId = null;
