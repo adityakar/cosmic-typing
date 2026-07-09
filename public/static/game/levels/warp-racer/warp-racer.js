@@ -60,9 +60,14 @@ class WarpRacerLevel {
         this.nextAsteroidAt = this.asteroidDelay() * 1.5; // extra grace at start
 
         this.notifications = [];    // {text, color, life, maxLife, big}
-        this.powerUps = { nitro: false, shield: false, hyper: false }; // ready flags
+        // power-ups: earned once per race at combo 5/8/12, SPACE fires
+        this.powerUps = { nitro: false, shield: false, hyper: false }; // ready
+        this.earned = { nitro: false, shield: false, hyper: false };   // once per race
+        this.shieldActive = false;
         this.nitroUntil = 0;
         this.hyperUntil = 0;
+        this.photoFinish = false;
+        this.timeScale = 1;
 
         this.state = 'racing';
         this.notify('GO!', '#7fff7f', 1.2, true);
@@ -170,9 +175,48 @@ class WarpRacerLevel {
         this.nextAsteroidAt = this.raceTime + this.asteroidDelay();
     }
 
-    // Power-ups are fully implemented in the polish pass.
-    updatePowerUps() {}
-    firePowerUp() {}
+    updatePowerUps() {
+        const unlock = (key, combo, label) => {
+            if (this.combo >= combo && !this.earned[key]) {
+                this.earned[key] = true;
+                this.powerUps[key] = true;
+                this.notify(`${label} READY — press SPACE!`, '#ffdd44', 2.2, true);
+                AudioManager.playPowerUp();
+            }
+        };
+        unlock('nitro', 5, '⚡ NITRO SURGE');
+        unlock('shield', 8, '🛡 STAR SHIELD');
+        unlock('hyper', 12, '🌀 HYPERDRIVE');
+    }
+
+    firePowerUp() {
+        const flashy = this.game.player.getSetting('particleEffects') !== false;
+        const { x, y } = this.shipPos();
+        if (this.powerUps.hyper) {
+            this.powerUps.hyper = false;
+            this.hyperUntil = this.raceTime + 3;
+            this.player.speed = RaceMath.CONSTANTS.MAX_SPEED;
+            if (this.asteroid) this.destroyAsteroid();
+            if (flashy) this.game.flashScreen('#ffffff');
+            this.game.screenShake.start(12, 400);
+            this.game.particles.explosion(x, y, { count: 40, color: '#aaddff' });
+            this.notify('🌀 HYPERDRIVE!', '#aaddff', 2.0, true);
+            AudioManager.playHyperLaser();
+        } else if (this.powerUps.shield) {
+            this.powerUps.shield = false;
+            this.shieldActive = true;
+            this.notify('🛡 SHIELD UP!', '#7fdfff', 1.6, true);
+            AudioManager.playShieldActivate();
+        } else if (this.powerUps.nitro) {
+            this.powerUps.nitro = false;
+            this.nitroUntil = this.raceTime + 2;
+            this.player.speed = Math.min(RaceMath.CONSTANTS.MAX_SPEED, this.player.speed + 35);
+            this.game.screenShake.start(8, 300);
+            this.game.particles.explosion(x, y + 30, { count: 25, color: '#ffdd44' });
+            this.notify('⚡ NITRO SURGE!', '#ffdd44', 1.6, true);
+            AudioManager.playRocketBoost();
+        }
+    }
 
     // ---------- update ----------
 
@@ -183,10 +227,30 @@ class WarpRacerLevel {
         }
 
         const C = RaceMath.CONSTANTS;
+
+        // photo finish: brief slow-mo when it's neck-and-neck near the line
+        if (!this.photoFinish
+            && this.totalDist - this.player.dist < 120
+            && Math.abs(this.player.dist - this.rival.dist) < 30) {
+            this.photoFinish = true;
+            this.photoTimer = 1.5;
+            this.timeScale = 0.4;
+            this.notify('📸 PHOTO FINISH!', '#ffffff', 2.0, true);
+            if (this.game.player.getSetting('particleEffects') !== false) {
+                this.game.flashScreen('#ffffff');
+            }
+        }
+        if (this.photoFinish && this.photoTimer > 0) {
+            this.photoTimer -= dt; // real time
+            if (this.photoTimer <= 0) this.timeScale = 1;
+        }
+        dt *= this.timeScale;
         this.raceTime += dt;
 
         // player physics
-        const noDecay = this.raceTime < this.nitroUntil || this.raceTime < this.hyperUntil;
+        const hyperActive = this.raceTime < this.hyperUntil;
+        if (hyperActive) this.player.speed = C.MAX_SPEED;
+        const noDecay = this.raceTime < this.nitroUntil || hyperActive;
         if (!noDecay) this.player.speed = RaceMath.decay(this.player.speed, dt);
         this.player.avgSpeed = this.player.avgSpeed * 0.995 + this.player.speed * 0.005;
         this.player.dist += this.player.speed * dt;
@@ -206,7 +270,8 @@ class WarpRacerLevel {
             if (!this.warp.ok && this.bgCanvas.style.display === 'none') {
                 this.bgCanvas.style.display = '';
             }
-            this.warp.setSpeed(this.player.speed / C.MAX_SPEED);
+            const overdrive = (this.raceTime < this.nitroUntil || hyperActive) ? 0.3 : 0;
+            this.warp.setSpeed(this.player.speed / C.MAX_SPEED + overdrive);
             this.warp.render(time);
         }
         if (this.ships) {
@@ -221,10 +286,17 @@ class WarpRacerLevel {
             AudioManager.playStarCollect();
         }
 
-        // asteroid lifecycle (never in the final 15% of the race)
+        // asteroid lifecycle (never in the final 15% of the race, nor in hyperdrive)
         if (!this.asteroid && this.raceTime >= this.nextAsteroidAt
-            && this.player.dist < this.totalDist * 0.85) {
+            && this.player.dist < this.totalDist * 0.85 && !hyperActive) {
             this.spawnAsteroid();
+        }
+        if (this.asteroid && this.shieldActive) {
+            // shield eats the asteroid the moment it threatens
+            this.shieldActive = false;
+            this.notify('🛡 Shield deflected it!', '#7fdfff', 1.5, false);
+            AudioManager.playShieldDeflect();
+            this.destroyAsteroid();
         }
         if (this.asteroid && this.raceTime >= this.asteroid.arrivalAt) {
             // impact: speed penalty, asteroid tumbles past — nothing else lost
@@ -319,10 +391,54 @@ class WarpRacerLevel {
         }
 
         this.drawAsteroid(ctx);
+        this.drawShield(ctx);
         this.drawWordPanel(ctx, W, H);
         this.drawProgressBar(ctx, W);
         this.drawTopHUD(ctx, W);
+        this.drawPowerUps(ctx, H);
         this.drawNotifications(ctx, W, H);
+    }
+
+    drawShield(ctx) {
+        if (!this.shieldActive) return;
+        const { x, y } = this.shipPos();
+        const pulse = 1 + Math.sin(this.raceTime * 5) * 0.06;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(127,223,255,0.8)';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#7fdfff';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(x, y, 95 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    drawPowerUps(ctx, H) {
+        const ready = [
+            this.powerUps.nitro && '⚡',
+            this.powerUps.shield && '🛡',
+            this.powerUps.hyper && '🌀'
+        ].filter(Boolean);
+        if (!ready.length) return;
+        ctx.save();
+        ctx.textAlign = 'left';
+        ready.forEach((icon, i) => {
+            const y = H - 40 - i * 52;
+            ctx.fillStyle = 'rgba(10,15,40,0.8)';
+            ctx.strokeStyle = '#ffdd44';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(18, y - 32, 44, 44, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = '26px sans-serif';
+            ctx.fillText(icon, 26, y);
+        });
+        ctx.font = '600 11px Exo 2, sans-serif';
+        ctx.fillStyle = '#ffdd44';
+        ctx.fillText('SPACE', 20, H - 14);
+        ctx.restore();
     }
 
     drawWordPanel(ctx, W, H) {
