@@ -472,10 +472,12 @@ const ACHIEVEMENTS = {
     // First completions
     'first_complete_asteroid-defense': { name: 'Defender', description: 'Complete Asteroid Defense', icon: '🛡️' },
     'first_complete_cosmic-runner': { name: 'Runner', description: 'Complete Cosmic Runner', icon: '🚀' },
+    'first_complete_space-race': { name: 'Speed Demon', description: 'Complete Warp Racer', icon: '🏎️' },
 
     // Perfect scores
     'perfect_asteroid-defense': { name: 'Perfect Defense', description: 'Get 3 stars on Asteroid Defense', icon: '💫' },
     'perfect_cosmic-runner': { name: 'Perfect Runner', description: 'Get 3 stars on Cosmic Runner', icon: '🌟' },
+    'perfect_space-race': { name: 'Warp Champion', description: 'Get 3 stars on Warp Racer', icon: '🏆' },
 
     // Score milestones
     'score_1000': { name: 'Point Hunter', description: 'Score 1000 points in a game', icon: '🎯' },

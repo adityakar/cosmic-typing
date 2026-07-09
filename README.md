@@ -10,7 +10,7 @@ A fun, kid-friendly typing game with a space theme. Built for young beginner typ
 
 ## Features
 
-- 🎮 **Two Game Modes**: Asteroid Defense and Cosmic Runner
+- 🎮 **Three Game Modes**: Asteroid Defense, Cosmic Runner, and Warp Racer
 - 📖 **Word-Based Typing**: Age-appropriate vocabulary, not random letters
 - 🔥 **Combo System**: Power-ups unlock as combos build
 - ⭐ **Star Ratings**: Angry Birds-style progression (1-3 stars per level)
@@ -83,6 +83,14 @@ Type letters to destroy obstacles while running through space. Defeat elite boss
 - 💥 Explosive (8 combo) - AoE damage
 - 🔥 Spread Shot (12 combo) - Multi-target
 
+### Warp Racer 🏎️
+Race an alien rival through a warp tunnel — typing words fires your thrusters, so your words-per-minute literally becomes your speed. Blast incoming asteroids by typing their words. Rendered with a WebGL2 warp-tunnel shader and real 3D ships (three.js), with an automatic sprite fallback for low-end machines.
+
+**Power-ups:**
+- ⚡ Nitro Surge (5 combo) - Instant speed burst
+- 🛡 Star Shield (8 combo) - Deflects the next asteroid
+- 🌀 Hyperdrive (12 combo) - 3 seconds of max-speed auto-warp
+
 ## Deployment
 
 ### Cloudflare Pages (Recommended)
@@ -102,6 +110,11 @@ aws s3 sync dist-aws/ s3://YOUR_BUCKET --delete
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
+
+## Credits
+
+- Warp Racer ship models: free 3D models ("Space Fighter Ship" and "Fighter 232"), compressed for web delivery. <!-- TODO: add source links + license/attribution -->
+- Warp Racer sound effects generated with ElevenLabs.
 
 ## License
 
