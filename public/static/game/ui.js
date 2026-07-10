@@ -650,9 +650,9 @@ class GameUI {
             const dx = e.clientX - lastX, dy = e.clientY - lastY;
             lastX = e.clientX;
             lastY = e.clientY;
-            rotY -= dx * 0.28;
-            velY = -dx * 0.28;
-            rotX = Utils.clamp(rotX + dy * 0.1, -14, 14);
+            rotY += dx * 0.28;   // sphere follows the pointer
+            velY = Utils.clamp(dx * 0.28, -4, 4); // fling inertia, capped
+            rotX = Utils.clamp(rotX - dy * 0.1, -14, 14);
         });
         const release = () => { dragging = false; };
         viewport.addEventListener('pointerup', release);
@@ -665,7 +665,7 @@ class GameUI {
                 rotY += velY;
                 velY = velY * 0.95 + 0.06 * 0.05; // inertia easing into idle spin
             }
-            sphere.style.transform = `rotateX(${-rotX}deg) rotateY(${rotY}deg)`;
+            sphere.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
             requestAnimationFrame(loop);
         };
         loop();
