@@ -81,11 +81,11 @@ class RaceWorld {
                 // this same curve (JS mirror: RaceWorld.distortionAt), which
                 // turns "the world sways" into "I'm flying the track".
                 vec3 getDistortion(float progress) {
-                    float t = uTime * 0.5;
-                    float x = 14.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
-                    float y = 7.5 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
-                    float x0 = 14.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
-                    float y0 = 7.5 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
+                    float t = uTime * 0.35;
+                    float x = 9.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
+                    float y = 4.0 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
+                    float x0 = 9.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
+                    float y0 = 4.0 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
                     return vec3(x - x0, y - y0, 0.0); // re-zeroed near the camera
                 }
                 void main() {
@@ -148,11 +148,11 @@ class RaceWorld {
                 varying vec2 vUv;
                 varying float vProgress;
                 vec3 getDistortion(float progress) {
-                    float t = uTime * 0.5;
-                    float x = 14.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
-                    float y = 7.5 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
-                    float x0 = 14.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
-                    float y0 = 7.5 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
+                    float t = uTime * 0.35;
+                    float x = 9.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
+                    float y = 4.0 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
+                    float x0 = 9.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
+                    float y0 = 4.0 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
                     return vec3(x - x0, y - y0, 0.0);
                 }
                 void main() {
@@ -238,11 +238,11 @@ class RaceWorld {
 
     // JS mirror of the track shader's getDistortion — sampled by the camera
     distortionAt(progress) {
-        const t = this.trackTime * 0.5;
-        const x = 14.0 * Math.sin(progress * 4.0 + t * 0.8) * Math.sin(progress * 1.7 + t * 0.3);
-        const y = 7.5 * Math.cos(progress * 3.0 + t * 0.5) * Math.sin(progress * 1.3 + t * 0.2);
-        const x0 = 14.0 * Math.sin(0.08 + t * 0.8) * Math.sin(0.034 + t * 0.3);
-        const y0 = 7.5 * Math.cos(0.06 + t * 0.5) * Math.sin(0.026 + t * 0.2);
+        const t = this.trackTime * 0.35;
+        const x = 9.0 * Math.sin(progress * 4.0 + t * 0.8) * Math.sin(progress * 1.7 + t * 0.3);
+        const y = 4.0 * Math.cos(progress * 3.0 + t * 0.5) * Math.sin(progress * 1.3 + t * 0.2);
+        const x0 = 9.0 * Math.sin(0.08 + t * 0.8) * Math.sin(0.034 + t * 0.3);
+        const y0 = 4.0 * Math.cos(0.06 + t * 0.5) * Math.sin(0.026 + t * 0.2);
         return { x: x - x0, y: y - y0 };
     }
 

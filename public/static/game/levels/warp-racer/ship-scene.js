@@ -296,7 +296,7 @@ class ShipScene {
         // vanishing point; behind → drifts CONTINUOUSLY past the camera and
         // out of frame (never a visibility pop)
         const rivalAheadBy = Math.max(-150, Math.min(700, -gapMeters));
-        const zTarget = Math.min(-2.2 - rivalAheadBy * 0.055, 8.5); // behind → past the camera
+        const zTarget = Math.min(-2.2 - rivalAheadBy * 0.13, 8.5); // far ahead LOOKS far (deep, tiny)
         const rz = THREE.MathUtils.lerp(this.rival.position.z, zTarget, Math.min(1, dt * 3));
         const weave = Math.sin(t * 0.7) * 0.5;
         this.rival.position.set(-2.1 + weave, -0.5 + Math.sin(t * 1.3) * 0.15, rz);

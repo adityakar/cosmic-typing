@@ -11,11 +11,12 @@ const RaceMath = {
         MIN_SPEED: 42,           // cruise speed — both racers always FLY, never crawl
         LETTER_THRUST: 6,        // m/s per correct letter
         WORD_BONUS: 20,          // m/s burst on word completion
-        PENALTY: 14,             // m/s lost on asteroid hit (floors at cruise)
+        IMPACT_SPEED: 16,        // speed crashes here on asteroid impact
+        STUN_TIME: 2.0,          // seconds limping back to cruise after impact
         WRONG_RIVAL_BOOST: 6,    // meters Zorp surges per wrong letter
         IMPACT_RIVAL_BOOST: 25,  // meters Zorp surges when an asteroid hits you
         DECAY_RATE: 0.35,        // fraction of speed lost per second
-        RIVAL_MIN_SPEED: 38,
+        RIVAL_MIN_SPEED: 48,     // above cruise: idle typing = falling behind
         RIVAL_BAND_DIST: 150,    // meters over which rubber-band saturates
         RIVAL_BAND_STRENGTH: 0.25,
         RIVAL_EVEN_FACTOR: 0.95, // rival slightly slower when even → winnable
@@ -41,7 +42,6 @@ const RaceMath = {
         const C = this.CONSTANTS;
         if (kind === 'letter') return Math.min(C.MAX_SPEED, speed + C.LETTER_THRUST);
         if (kind === 'word') return Math.min(C.MAX_SPEED, speed + C.WORD_BONUS);
-        if (kind === 'penalty') return Math.max(C.MIN_SPEED, speed - C.PENALTY);
         return speed;
     },
 

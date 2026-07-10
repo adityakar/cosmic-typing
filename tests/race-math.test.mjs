@@ -15,9 +15,15 @@ test('word completion adds a bigger burst than a letter', () => {
     assert.ok(word > letter);
 });
 
-test('penalty reduces speed but never below MIN_SPEED (cruise)', () => {
-    assert.ok(RaceMath.applyThrust(80, 'penalty') < 80);
-    assert.equal(RaceMath.applyThrust(C.MIN_SPEED, 'penalty'), C.MIN_SPEED);
+test('idle player always falls behind: rival pace floor beats cruise', () => {
+    // player idling at cruise, rival far ahead — rival must NOT slow below cruise
+    assert.ok(RaceMath.rivalSpeed(500, 900, C.MIN_SPEED) > C.MIN_SPEED);
+    assert.equal(C.RIVAL_MIN_SPEED > C.MIN_SPEED, true);
+});
+
+test('impact stun crashes speed well below cruise', () => {
+    assert.ok(C.IMPACT_SPEED < C.MIN_SPEED * 0.5);
+    assert.ok(C.STUN_TIME > 1);
 });
 
 test('decay idles down to cruise speed (MIN_SPEED), never below', () => {

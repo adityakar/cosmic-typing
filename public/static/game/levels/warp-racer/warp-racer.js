@@ -276,9 +276,15 @@ class WarpRacerLevel {
 
         // player physics
         const hyperActive = this.raceTime < this.hyperUntil;
+        const stunned = this.raceTime < (this.stunUntil || 0);
         if (hyperActive) this.player.speed = C.MAX_SPEED;
         const noDecay = this.raceTime < this.nitroUntil || hyperActive;
-        if (!noDecay) this.player.speed = RaceMath.decay(this.player.speed, dt);
+        if (stunned) {
+            // limp back toward cruise (typing still helps via letter thrust)
+            this.player.speed += dt * ((C.MIN_SPEED - C.IMPACT_SPEED) / C.STUN_TIME);
+        } else if (!noDecay) {
+            this.player.speed = RaceMath.decay(this.player.speed, dt);
+        }
         this.player.avgSpeed = this.player.avgSpeed * 0.995 + this.player.speed * 0.005;
         this.player.dist += this.player.speed * dt;
         this.banking *= Math.pow(0.25, dt); // ease banking back to level
@@ -370,7 +376,9 @@ class WarpRacerLevel {
         if (this.asteroid && this.raceTime >= this.asteroid.arrivalAt) {
             // impact: speed penalty + a PROPER explosion on the hull —
             // dramatic, but still no health loss (kid-friendly)
-            this.player.speed = RaceMath.applyThrust(this.player.speed, 'penalty');
+            // STUN: speed crashes and limps back over STUN_TIME
+            this.player.speed = RaceMath.CONSTANTS.IMPACT_SPEED;
+            this.stunUntil = this.raceTime + RaceMath.CONSTANTS.STUN_TIME;
             this.rival.dist += RaceMath.CONSTANTS.IMPACT_RIVAL_BOOST;
             const pos = this.asteroidPos();
             if (this.ships && this.ships.mode === '3d' && this.ships.world.asteroid) {
