@@ -406,7 +406,7 @@ class GameUI {
             {
                 id: 'space-race',
                 name: 'Warp Racer',
-                icon: '🏎️',
+                icon: '🚀',
                 description: 'Race an alien rival at warp speed! Type words to fire your thrusters and win!',
                 difficulty: 3
             },
@@ -482,6 +482,15 @@ class GameUI {
             AudioManager.playClick();
             this.showMainMenu();
         });
+
+        // Warp Racer card: live rotating 3D ship instead of an emoji
+        // (kept as the 🚀 fallback on sprite-mode machines / load failure)
+        if (typeof ShipScene !== 'undefined'
+            && !this.game.player.getSetting('warpRacerSpriteMode')) {
+            const icon = this.overlay.querySelector(
+                '.level-card[data-level="space-race"] .level-icon');
+            if (icon) this.introSpinner = ShipScene.introSpinner(icon, 104);
+        }
     }
 
     // Show settings screen

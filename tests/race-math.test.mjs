@@ -59,6 +59,15 @@ test('rival is beatable when even: slightly slower than player average', () => {
     assert.ok(RaceMath.rivalSpeed(500, 500, 60) < 60);
 });
 
+test('fast accurate typing outruns Zorp: rival speed is capped', () => {
+    assert.ok(RaceMath.rivalSpeed(500, 500, 96) <= C.RIVAL_MAX_SPEED);
+    assert.ok(C.RIVAL_MAX_SPEED < C.MAX_SPEED);
+});
+
+test('rubber-band is asymmetric: chasing you is gentler than easing off', () => {
+    assert.ok(C.RIVAL_CATCHUP_STRENGTH < C.RIVAL_EASEOFF_STRENGTH);
+});
+
 test('stars: finish=1, win=2, win+90% accuracy=3', () => {
     assert.equal(RaceMath.starsFor(false, 0.99), 1);
     assert.equal(RaceMath.starsFor(true, 0.80), 2);

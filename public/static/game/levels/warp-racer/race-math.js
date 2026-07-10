@@ -18,8 +18,10 @@ const RaceMath = {
         DECAY_RATE: 0.35,        // fraction of speed lost per second
         RIVAL_MIN_SPEED: 48,     // above cruise: idle typing = falling behind
         RIVAL_BAND_DIST: 150,    // meters over which rubber-band saturates
-        RIVAL_BAND_STRENGTH: 0.22,
-        RIVAL_EVEN_FACTOR: 0.99, // Level 3: Zorp nearly matches your pace — earn the lead
+        RIVAL_CATCHUP_STRENGTH: 0.14, // gentle when chasing YOU — a good lead holds
+        RIVAL_EASEOFF_STRENGTH: 0.22, // generous when YOU are chasing — stays catchable
+        RIVAL_MAX_SPEED: 88,     // fast accurate typing (90+) genuinely outruns Zorp
+        RIVAL_EVEN_FACTOR: 0.965, // Zorp runs just under your pace when even
         // per-difficulty leg distances: a beginner (~8-20 WPM) still gets a
         // ~2 minute race, not a 4 minute slog
         // cruise is ~42 m/s now, so distances are up to keep races ~1-2 min
@@ -56,8 +58,11 @@ const RaceMath = {
         const C = this.CONSTANTS;
         const gap = playerDist - rivalDist;
         const band = Math.max(-1, Math.min(1, gap / C.RIVAL_BAND_DIST));
-        return Math.max(C.RIVAL_MIN_SPEED,
-            playerAvgSpeed * (C.RIVAL_EVEN_FACTOR + band * C.RIVAL_BAND_STRENGTH));
+        // asymmetric rubber-band: Zorp chases you gently (a lead you earned
+        // holds), but eases off generously when you fall behind
+        const strength = band > 0 ? C.RIVAL_CATCHUP_STRENGTH : C.RIVAL_EASEOFF_STRENGTH;
+        const speed = playerAvgSpeed * (C.RIVAL_EVEN_FACTOR + band * strength);
+        return Math.min(C.RIVAL_MAX_SPEED, Math.max(C.RIVAL_MIN_SPEED, speed));
     },
 
     starsFor(won, accuracy) {

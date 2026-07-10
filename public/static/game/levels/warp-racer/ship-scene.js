@@ -118,7 +118,7 @@ class ShipScene {
 
     // Rotating player-ship viewer for the level-intro screen.
     // Self-contained mini renderer; browser cache makes the GLB reload cheap.
-    static introSpinner(host) {
+    static introSpinner(host, size = 190) {
         const spinner = {
             destroyed: false,
             destroy() {
@@ -137,7 +137,6 @@ class ShipScene {
                 const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
                 const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
                 if (spinner.destroyed) return;
-                const size = 190;
                 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
                 renderer.setSize(size, size);
                 renderer.domElement.style.cssText = 'display:block;margin:0 auto;';

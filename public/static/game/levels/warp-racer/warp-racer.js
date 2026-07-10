@@ -10,7 +10,7 @@ class WarpRacerLevel {
         this.game = game;
         this.id = 'space-race';
         this.name = 'Warp Racer';
-        this.icon = '🏎️';
+        this.icon = '🚀';
         this.description = 'Race an alien rival through the warp tunnel! Type words to fire your thrusters!';
 
         this.canvas = game.gameCanvas;
