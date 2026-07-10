@@ -296,12 +296,15 @@ class WarpRacerLevel {
             this.rival.dist = Math.min(this.totalDist, this.rival.dist + this.rival.speed * dt);
             if (this.rival.dist >= this.totalDist) {
                 this.rival.finished = true;
+                this.rivalFinishedAt = this.raceTime;
                 this.rivalZoom = 0;
                 this.notify('🛸 Zorp crossed the finish line!', '#ff7f7f', 2.2, true);
                 AudioManager.playAlarm();
             }
         } else {
             this.rivalZoom += dt * 110; // visually rockets away past the gate
+            // the race is OVER when Zorp wins — a 2s beat to watch him zoom, then results
+            if (this.raceTime >= this.rivalFinishedAt + 2.0) { this.finishRace(); return; }
         }
 
         // overtake moments — make winning/losing legible

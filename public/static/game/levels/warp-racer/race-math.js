@@ -13,13 +13,13 @@ const RaceMath = {
         WORD_BONUS: 20,          // m/s burst on word completion
         IMPACT_SPEED: 16,        // speed crashes here on asteroid impact
         STUN_TIME: 2.0,          // seconds limping back to cruise after impact
-        WRONG_RIVAL_BOOST: 6,    // meters Zorp surges per wrong letter
+        WRONG_RIVAL_BOOST: 8,    // meters Zorp surges per wrong letter
         IMPACT_RIVAL_BOOST: 25,  // meters Zorp surges when an asteroid hits you
         DECAY_RATE: 0.35,        // fraction of speed lost per second
         RIVAL_MIN_SPEED: 48,     // above cruise: idle typing = falling behind
         RIVAL_BAND_DIST: 150,    // meters over which rubber-band saturates
-        RIVAL_BAND_STRENGTH: 0.25,
-        RIVAL_EVEN_FACTOR: 0.95, // rival slightly slower when even → winnable
+        RIVAL_BAND_STRENGTH: 0.22,
+        RIVAL_EVEN_FACTOR: 0.99, // Level 3: Zorp nearly matches your pace — earn the lead
         // per-difficulty leg distances: a beginner (~8-20 WPM) still gets a
         // ~2 minute race, not a 4 minute slog
         // cruise is ~42 m/s now, so distances are up to keep races ~1-2 min

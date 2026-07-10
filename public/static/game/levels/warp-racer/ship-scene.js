@@ -116,6 +116,73 @@ class ShipScene {
         this.mode = '3d';
     }
 
+    // Rotating player-ship viewer for the level-intro screen.
+    // Self-contained mini renderer; browser cache makes the GLB reload cheap.
+    static introSpinner(host) {
+        const spinner = {
+            destroyed: false,
+            destroy() {
+                this.destroyed = true;
+                if (this.raf) cancelAnimationFrame(this.raf);
+                if (this.renderer) {
+                    this.renderer.dispose();
+                    this.renderer.domElement.remove();
+                }
+            }
+        };
+        (async () => {
+            try {
+                const THREE = await import('three');
+                const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+                const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+                const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+                if (spinner.destroyed) return;
+                const size = 190;
+                const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+                renderer.setSize(size, size);
+                renderer.domElement.style.cssText = 'display:block;margin:0 auto;';
+                const scene = new THREE.Scene();
+                const pmrem = new THREE.PMREMGenerator(renderer);
+                scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+                pmrem.dispose();
+                scene.add(new THREE.AmbientLight(0xaabbff, 0.9));
+                const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+                sun.position.set(4, 8, 6);
+                scene.add(sun);
+                const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+                camera.position.set(0, 1.6, 4.6);
+                camera.lookAt(0, 0, 0);
+                const draco = new DRACOLoader();
+                draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+                const loader = new GLTFLoader();
+                loader.setDRACOLoader(draco);
+                loader.load('/static/game/models/player-ship.glb', (gltf) => {
+                    if (spinner.destroyed) { renderer.dispose(); return; }
+                    const obj = gltf.scene;
+                    const box = new THREE.Box3().setFromObject(obj);
+                    const scale = 3.4 / box.getSize(new THREE.Vector3()).length();
+                    const center = box.getCenter(new THREE.Vector3());
+                    obj.position.copy(center).multiplyScalar(-scale);
+                    obj.scale.setScalar(scale);
+                    const group = new THREE.Group();
+                    group.add(obj);
+                    scene.add(group);
+                    host.textContent = '';
+                    host.appendChild(renderer.domElement);
+                    spinner.renderer = renderer;
+                    const loop = () => {
+                        if (spinner.destroyed) return;
+                        group.rotation.y += 0.012;
+                        renderer.render(scene, camera);
+                        spinner.raf = requestAnimationFrame(loop);
+                    };
+                    loop();
+                }, undefined, () => { /* keep the emoji on load failure */ });
+            } catch (e) { /* keep the emoji */ }
+        })();
+        return spinner;
+    }
+
     // dodge sideways for ~0.7s (dir: -1 left, +1 right)
     swerve(dir) {
         if (this.mode !== '3d') return;
@@ -299,8 +366,20 @@ class ShipScene {
         const zTarget = Math.min(-2.2 - rivalAheadBy * 0.13, 8.5); // far ahead LOOKS far (deep, tiny)
         const rz = THREE.MathUtils.lerp(this.rival.position.z, zTarget, Math.min(1, dt * 3));
         const weave = Math.sin(t * 0.7) * 0.5;
-        this.rival.position.set(-2.1 + weave, -0.5 + Math.sin(t * 1.3) * 0.15, rz);
-        this.rival.rotation.z = Math.cos(t * 0.7) * 0.12; // gentle banking as it weaves
+        // asteroid avoidance: Zorp swerves around rocks instead of clipping them
+        let dodgeTarget = 0;
+        const rock = this.world.asteroid;
+        if (rock) {
+            const dz = Math.abs(rz - rock.position.z);
+            if (dz < 16) {
+                const away = rock.position.x > -2.1 + weave ? -1 : 1;
+                dodgeTarget = away * 2.4 * (1 - dz / 16);
+            }
+        }
+        this.rivalDodge = this.rivalDodge || 0;
+        this.rivalDodge += (dodgeTarget - this.rivalDodge) * Math.min(1, dt * 5);
+        this.rival.position.set(-2.1 + weave + this.rivalDodge, -0.5 + Math.sin(t * 1.3) * 0.15, rz);
+        this.rival.rotation.z = Math.cos(t * 0.7) * 0.12 - this.rivalDodge * 0.3; // bank into the dodge
         this.rivalGlow.material.opacity = 0.35;
 
         this.renderer.render(this.scene, this.camera);

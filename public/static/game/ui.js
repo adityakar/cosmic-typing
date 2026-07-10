@@ -15,6 +15,10 @@ class GameUI {
 
     // Clear current screen
     clear() {
+        if (this.introSpinner) {
+            this.introSpinner.destroy();
+            this.introSpinner = null;
+        }
         this.overlay.innerHTML = '';
         this.currentScreen = null;
     }
@@ -630,6 +634,14 @@ class GameUI {
                 </div>
             </div>
         `;
+
+        // Warp Racer: swap the emoji for a live rotating 3D model of the ship
+        // (falls back to the emoji on weak machines / load failure)
+        if (levelName === 'Warp Racer' && typeof ShipScene !== 'undefined'
+            && !this.game.player.getSetting('warpRacerSpriteMode')) {
+            const iconEl = this.overlay.querySelector('.level-intro-header h1');
+            if (iconEl) this.introSpinner = ShipScene.introSpinner(iconEl);
+        }
 
         // Extended intro delay - show instructions for 3 seconds before countdown
         setTimeout(() => {
