@@ -8,22 +8,25 @@ const RaceMath = {
         // ponytail: all numbers below are playtest knobs, tuned for target
         // equilibria (20WPM≈45 m/s, 40WPM≈85 m/s), not physics
         MAX_SPEED: 100,          // m/s
-        MIN_SPEED: 8,            // ship never fully stops (kid-friendly)
+        MIN_SPEED: 42,           // cruise speed — both racers always FLY, never crawl
         LETTER_THRUST: 6,        // m/s per correct letter
         WORD_BONUS: 20,          // m/s burst on word completion
-        PENALTY: 5,              // m/s lost on asteroid hit
+        PENALTY: 14,             // m/s lost on asteroid hit (floors at cruise)
+        WRONG_RIVAL_BOOST: 6,    // meters Zorp surges per wrong letter
+        IMPACT_RIVAL_BOOST: 25,  // meters Zorp surges when an asteroid hits you
         DECAY_RATE: 0.35,        // fraction of speed lost per second
-        RIVAL_MIN_SPEED: 15,
+        RIVAL_MIN_SPEED: 38,
         RIVAL_BAND_DIST: 150,    // meters over which rubber-band saturates
         RIVAL_BAND_STRENGTH: 0.25,
         RIVAL_EVEN_FACTOR: 0.95, // rival slightly slower when even → winnable
         // per-difficulty leg distances: a beginner (~8-20 WPM) still gets a
         // ~2 minute race, not a 4 minute slog
+        // cruise is ~42 m/s now, so distances are up to keep races ~1-2 min
         LEG_DISTANCES: {
-            beginner: [500, 600, 700],
-            easy: [800, 950, 1100],
-            medium: [1100, 1350, 1600],
-            hard: [1200, 1500, 1800]
+            beginner: [800, 950, 1100],
+            easy: [1100, 1300, 1500],
+            medium: [1400, 1700, 2000],
+            hard: [1600, 2000, 2400]
         },
         THRUST_LOCK: 0.35,       // seconds of no thrust gain after a typo
         ASTEROID_ARRIVAL: 9,     // seconds from spawn to impact if word unfinished

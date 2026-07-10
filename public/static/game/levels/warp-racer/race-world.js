@@ -81,11 +81,11 @@ class RaceWorld {
                 // this same curve (JS mirror: RaceWorld.distortionAt), which
                 // turns "the world sways" into "I'm flying the track".
                 vec3 getDistortion(float progress) {
-                    float t = uTime * 0.35;
-                    float x = 9.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
-                    float y = 4.0 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
-                    float x0 = 9.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
-                    float y0 = 4.0 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
+                    float t = uTime * 0.5;
+                    float x = 14.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
+                    float y = 7.5 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
+                    float x0 = 14.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
+                    float y0 = 7.5 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
                     return vec3(x - x0, y - y0, 0.0); // re-zeroed near the camera
                 }
                 void main() {
@@ -148,11 +148,11 @@ class RaceWorld {
                 varying vec2 vUv;
                 varying float vProgress;
                 vec3 getDistortion(float progress) {
-                    float t = uTime * 0.35;
-                    float x = 9.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
-                    float y = 4.0 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
-                    float x0 = 9.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
-                    float y0 = 4.0 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
+                    float t = uTime * 0.5;
+                    float x = 14.0 * sin(progress * 4.0 + t * 0.8) * sin(progress * 1.7 + t * 0.3);
+                    float y = 7.5 * cos(progress * 3.0 + t * 0.5) * sin(progress * 1.3 + t * 0.2);
+                    float x0 = 14.0 * sin(0.08 + t * 0.8) * sin(0.034 + t * 0.3);
+                    float y0 = 7.5 * cos(0.06 + t * 0.5) * sin(0.026 + t * 0.2);
                     return vec3(x - x0, y - y0, 0.0);
                 }
                 void main() {
@@ -187,13 +187,62 @@ class RaceWorld {
     }
 
 
+    // ---------- finish gate ----------
+
+    initFinishGate() {
+        const THREE = this.THREE;
+        const group = new THREE.Group();
+        // checkered banner
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 32;
+        const g = c.getContext('2d');
+        for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) {
+            g.fillStyle = (x + y) % 2 ? '#ffffff' : '#111111';
+            g.fillRect(x * 8, y * 8, 8, 8);
+        }
+        const bannerTex = new THREE.CanvasTexture(c);
+        const banner = new THREE.Mesh(
+            new THREE.PlaneGeometry(13, 1.6),
+            new THREE.MeshBasicMaterial({ map: bannerTex, side: THREE.DoubleSide })
+        );
+        banner.position.y = 4.2;
+        group.add(banner);
+        // glowing pylons
+        const pylonMat = new THREE.MeshBasicMaterial({
+            color: 0x33ffcc, blending: THREE.AdditiveBlending,
+            transparent: true, opacity: 0.85, depthWrite: false
+        });
+        for (const side of [-1, 1]) {
+            const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 9, 8), pylonMat);
+            pylon.position.set(side * 7, 0, 0);
+            group.add(pylon);
+        }
+        group.visible = false;
+        this.scene.add(group);
+        this.finishGate = group;
+    }
+
+    // remaining meters to the line; gate becomes visible inside ~250m
+    setFinishRemaining(remaining) {
+        if (!this.finishGate) this.initFinishGate();
+        const gate = this.finishGate;
+        if (remaining > 250 || remaining <= -30) { gate.visible = false; return; }
+        gate.visible = true;
+        // map remaining meters onto track depth; crosses the camera at 0
+        const z = -Math.max(remaining, -30) * 0.38;
+        const d = this.distortionAt(Math.min(-z / 400, 1));
+        gate.position.set(d.x, d.y - 1.2, z + 2.5);
+        const pulse = 0.7 + Math.sin(this.trackTime * 6) * 0.3;
+        gate.children.forEach((ch, i) => { if (i > 0) ch.material.opacity = 0.5 + pulse * 0.4; });
+    }
+
     // JS mirror of the track shader's getDistortion — sampled by the camera
     distortionAt(progress) {
-        const t = this.trackTime * 0.35;
-        const x = 9.0 * Math.sin(progress * 4.0 + t * 0.8) * Math.sin(progress * 1.7 + t * 0.3);
-        const y = 4.0 * Math.cos(progress * 3.0 + t * 0.5) * Math.sin(progress * 1.3 + t * 0.2);
-        const x0 = 9.0 * Math.sin(0.08 + t * 0.8) * Math.sin(0.034 + t * 0.3);
-        const y0 = 4.0 * Math.cos(0.06 + t * 0.5) * Math.sin(0.026 + t * 0.2);
+        const t = this.trackTime * 0.5;
+        const x = 14.0 * Math.sin(progress * 4.0 + t * 0.8) * Math.sin(progress * 1.7 + t * 0.3);
+        const y = 7.5 * Math.cos(progress * 3.0 + t * 0.5) * Math.sin(progress * 1.3 + t * 0.2);
+        const x0 = 14.0 * Math.sin(0.08 + t * 0.8) * Math.sin(0.034 + t * 0.3);
+        const y0 = 7.5 * Math.cos(0.06 + t * 0.5) * Math.sin(0.026 + t * 0.2);
         return { x: x - x0, y: y - y0 };
     }
 
@@ -387,6 +436,10 @@ class RaceWorld {
     }
 
     destroy() {
+        if (this.finishGate) {
+            this.scene.remove(this.finishGate);
+            this.finishGate.children.forEach(ch => { ch.geometry.dispose(); ch.material.dispose(); });
+        }
         this.trackMesh.geometry.dispose();
         this.trackMesh.material.dispose();
         this.sticksMesh.geometry.dispose();

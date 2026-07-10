@@ -657,11 +657,12 @@ class GameUI {
                 'Press ESC to pause the game'
             ],
             'Warp Racer': [
-                'Type the word shown to fire your thrusters — speed comes from YOU!',
-                'Watch out: incoming asteroids must be typed before they hit!',
+                'Type words to fire your thrusters — speed comes from YOU!',
+                'Careful: every WRONG letter gives Zorp a speed boost!',
+                'Asteroids incoming: type the locked word to blast them!',
                 'Build combos for power-ups: Nitro Surge, Star Shield, Hyperdrive!',
                 'Press SPACE to fire a ready power-up!',
-                'Beat your rival across the finish line to win!',
+                'Beat Zorp through the finish gate to win!',
                 'Press ESC to pause the game'
             ]
         };

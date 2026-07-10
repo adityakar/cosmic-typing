@@ -131,6 +131,12 @@ class WarpRacerLevel {
             this.wrong++;
             this.combo = 0;
             this.thrustLockUntil = this.raceTime + RaceMath.CONSTANTS.THRUST_LOCK;
+            // every typo boosts ZORP — the rivalry is the pressure, not a timer
+            this.rival.dist += RaceMath.CONSTANTS.WRONG_RIVAL_BOOST;
+            if (this.raceTime - (this.lastSurgeNotice || 0) > 2.5) {
+                this.lastSurgeNotice = this.raceTime;
+                this.notify('🛸 Zorp surges ahead!', '#ff9a7f', 0.9, false);
+            }
             AudioManager.playWrong();
             return;
         }
@@ -161,7 +167,11 @@ class WarpRacerLevel {
 
         const { x, y } = this.shipPos();
         this.game.showScorePopup(x, y - 60, points);
-        this.game.particles.explosion(x, y + 20, { count: 14, color: '#66ccff' });
+        if (this.ships && this.ships.mode === '3d') {
+            this.ships.boost(); // thruster flare, not 2D bubbles
+        } else {
+            this.game.particles.explosion(x, y + 20, { count: 14, color: '#66ccff' });
+        }
         AudioManager.playRocketBoost();
 
         if (this.combo === 10) this.game.checkAchievement('combo_10');
@@ -246,6 +256,7 @@ class WarpRacerLevel {
 
         // photo finish: brief slow-mo when it's neck-and-neck near the line
         if (!this.photoFinish
+            && !this.rival.finished
             && this.totalDist - this.player.dist < 120
             && Math.abs(this.player.dist - this.rival.dist) < 30) {
             this.photoFinish = true;
@@ -272,12 +283,19 @@ class WarpRacerLevel {
         this.player.dist += this.player.speed * dt;
         this.banking *= Math.pow(0.25, dt); // ease banking back to level
 
-        // rival: rubber-bands, parks at the finish line
-        this.rival.speed = RaceMath.rivalSpeed(this.player.dist, this.rival.dist, this.player.avgSpeed);
-        this.rival.dist = Math.min(this.totalDist, this.rival.dist + this.rival.speed * dt);
-        if (this.rival.dist >= this.totalDist && !this.rival.finished) {
-            this.rival.finished = true;
-            this.notify('Zorp crossed the line! Catch up!', '#ff7f7f', 2.2, false);
+        // rival: rubber-bands until he finishes, then ZOOMS off into the
+        // distance (race-logic dist stays at the line; the zoom is visual)
+        if (!this.rival.finished) {
+            this.rival.speed = RaceMath.rivalSpeed(this.player.dist, this.rival.dist, this.player.avgSpeed);
+            this.rival.dist = Math.min(this.totalDist, this.rival.dist + this.rival.speed * dt);
+            if (this.rival.dist >= this.totalDist) {
+                this.rival.finished = true;
+                this.rivalZoom = 0;
+                this.notify('🛸 Zorp crossed the finish line!', '#ff7f7f', 2.2, true);
+                AudioManager.playAlarm();
+            }
+        } else {
+            this.rivalZoom += dt * 110; // visually rockets away past the gate
         }
 
         // overtake moments — make winning/losing legible
@@ -308,7 +326,11 @@ class WarpRacerLevel {
         }
         AudioManager.setEngineIntensity(this.player.speed / C.MAX_SPEED);
         if (this.ships) {
-            this.ships.update(dt, this.shipState(), this.player.dist - this.rival.dist);
+            const visualGap = (this.player.dist - this.rival.dist) - (this.rivalZoom || 0);
+            this.ships.update(dt, this.shipState(), visualGap);
+            if (this.ships.mode === '3d') {
+                this.ships.world.setFinishRemaining(this.totalDist - this.player.dist);
+            }
         }
 
         // leg progression
@@ -349,6 +371,7 @@ class WarpRacerLevel {
             // impact: speed penalty + a PROPER explosion on the hull —
             // dramatic, but still no health loss (kid-friendly)
             this.player.speed = RaceMath.applyThrust(this.player.speed, 'penalty');
+            this.rival.dist += RaceMath.CONSTANTS.IMPACT_RIVAL_BOOST;
             const pos = this.asteroidPos();
             if (this.ships && this.ships.mode === '3d' && this.ships.world.asteroid) {
                 const world = this.ships.world;

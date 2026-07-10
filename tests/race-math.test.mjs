@@ -15,15 +15,15 @@ test('word completion adds a bigger burst than a letter', () => {
     assert.ok(word > letter);
 });
 
-test('penalty reduces speed but never below MIN_SPEED', () => {
-    assert.ok(RaceMath.applyThrust(50, 'penalty') < 50);
+test('penalty reduces speed but never below MIN_SPEED (cruise)', () => {
+    assert.ok(RaceMath.applyThrust(80, 'penalty') < 80);
     assert.equal(RaceMath.applyThrust(C.MIN_SPEED, 'penalty'), C.MIN_SPEED);
 });
 
-test('decay is exponential and idles down to MIN_SPEED, never below', () => {
-    let v = 80;
+test('decay idles down to cruise speed (MIN_SPEED), never below', () => {
+    let v = 100;
     for (let i = 0; i < 600; i++) v = RaceMath.decay(v, 1 / 60);
-    assert.ok(v >= C.MIN_SPEED && v < 25, `idled to ${v}`);
+    assert.ok(v >= C.MIN_SPEED && v < C.MIN_SPEED + 6, `idled to ${v}`);
 });
 
 test('a steady ~20WPM beginner reaches a mid-range equilibrium', () => {
@@ -37,7 +37,7 @@ test('a steady ~20WPM beginner reaches a mid-range equilibrium', () => {
         if (letterAcc >= 1) { letterAcc -= 1; v = RaceMath.applyThrust(v, 'letter'); }
         if (wordAcc >= 1) { wordAcc -= 1; v = RaceMath.applyThrust(v, 'word'); }
     }
-    assert.ok(v > 25 && v < 75, `equilibrium ${v} out of range`);
+    assert.ok(v > C.MIN_SPEED && v < 80, `equilibrium ${v} out of range`);
 });
 
 test('rival rubber-bands: speeds up when behind player, eases when ahead', () => {
@@ -60,7 +60,7 @@ test('stars: finish=1, win=2, win+90% accuracy=3', () => {
 });
 
 test('leg distances scale with difficulty, beginner race is short', () => {
-    assert.deepEqual(RaceMath.legDistances('beginner'), [500, 600, 700]);
+    assert.deepEqual(RaceMath.legDistances('beginner'), [800, 950, 1100]);
     const sum = (a) => a.reduce((x, y) => x + y, 0);
     assert.ok(sum(RaceMath.legDistances('hard')) > sum(RaceMath.legDistances('beginner')));
     assert.deepEqual(RaceMath.legDistances('unknown-difficulty'), RaceMath.legDistances('beginner'));

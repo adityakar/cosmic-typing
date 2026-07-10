@@ -92,6 +92,10 @@ class ShipScene {
         this.playerGlow = this.makeGlow(0x66ccff, 2.2);
         this.playerGlow.position.set(0, 0, 1.55);
         this.player.add(this.playerGlow);
+        this.jet = this.makeJet();
+        this.jet.position.set(0, 0, 1.6); // trails backward (+Z) from the tail
+        this.player.add(this.jet);
+        this.boostFlare = 0;
         this.rivalGlow = this.makeGlow(0xff8855, 0.9);
         this.rivalGlow.position.set(0, 0.1, 1.3);
         this.rival.add(this.rivalGlow);
@@ -145,6 +149,50 @@ class ShipScene {
         inner.rotation.y = yaw;
         inner.add(obj);
         group.add(inner);
+        return group;
+    }
+
+    // word completed → thruster flare (jet stretches + brightens, decays fast)
+    boost() {
+        this.boostFlare = 1;
+    }
+
+    // elongated plasma jet: two crossed planes with a hot-core gradient
+    makeJet() {
+        const THREE = this.THREE;
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 256;
+        const g = c.getContext('2d');
+        const grad = g.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+        grad.addColorStop(0.15, 'rgba(160,230,255,0.85)');
+        grad.addColorStop(0.5, 'rgba(70,150,255,0.45)');
+        grad.addColorStop(1, 'rgba(40,80,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 256);
+        // taper the sides
+        const side = g.createLinearGradient(0, 0, 64, 0);
+        side.addColorStop(0, 'rgba(0,0,0,1)');
+        side.addColorStop(0.25, 'rgba(0,0,0,0)');
+        side.addColorStop(0.75, 'rgba(0,0,0,0)');
+        side.addColorStop(1, 'rgba(0,0,0,1)');
+        g.globalCompositeOperation = 'destination-out';
+        g.fillStyle = side;
+        g.fillRect(0, 0, 64, 256);
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.MeshBasicMaterial({
+            map: tex, blending: THREE.AdditiveBlending, transparent: true,
+            depthWrite: false, side: THREE.DoubleSide
+        });
+        const geo = new THREE.PlaneGeometry(0.9, 3.4);
+        const group = new THREE.Group();
+        for (const rot of [0, Math.PI / 2]) {
+            const plane = new THREE.Mesh(geo, mat);
+            plane.rotation.x = -Math.PI / 2; // lie along Z
+            plane.rotation.y = rot;
+            plane.position.z = 1.7;          // extend backward from the nozzle
+            group.add(plane);
+        }
         return group;
     }
 
@@ -233,15 +281,22 @@ class ShipScene {
         this.player.rotation.x = -0.06 * state.speedNorm; // nose-down lean at speed
 
         const boost = state.nitro ? 1.8 : 1;
-        this.playerGlow.material.opacity = 0.25 + state.speedNorm * 0.45;
-        this.playerGlow.scale.setScalar((0.7 + state.speedNorm * 1.1) * boost);
+        this.boostFlare *= Math.exp(-dt * 3.5);
+        this.playerGlow.material.opacity = 0.25 + state.speedNorm * 0.45 + this.boostFlare * 0.3;
+        this.playerGlow.scale.setScalar((0.7 + state.speedNorm * 1.1) * boost * (1 + this.boostFlare * 0.5));
+        // jet: always breathing with speed, flaring hard on word boosts
+        const jetLen = (0.35 + state.speedNorm * 0.55 + this.boostFlare * 1.5) * boost;
+        const flick = 1 + Math.sin(t * 31) * 0.07 + Math.sin(t * 47) * 0.05;
+        this.jet.scale.set(0.7 + this.boostFlare * 0.7, 1, jetLen * flick);
+        this.jet.children.forEach(pl => {
+            pl.material.opacity = 0.35 + state.speedNorm * 0.3 + this.boostFlare * 0.35;
+        });
 
-        // rival rides the track in the left lane: ahead → deep into the
-        // screen (small, near the vanishing point); behind → drops back past
-        // the camera and is hidden entirely (no half-clipped ship at the edge)
-        const rivalAheadBy = Math.max(-60, Math.min(260, -gapMeters));
-        this.rival.visible = rivalAheadBy > -35;
-        const zTarget = Math.min(-2.2 - rivalAheadBy * 0.055, 1.2); // ahead 260m → z≈-16.5
+        // rival rides the track in the left lane: ahead → deep toward the
+        // vanishing point; behind → drifts CONTINUOUSLY past the camera and
+        // out of frame (never a visibility pop)
+        const rivalAheadBy = Math.max(-150, Math.min(700, -gapMeters));
+        const zTarget = Math.min(-2.2 - rivalAheadBy * 0.055, 8.5); // behind → past the camera
         const rz = THREE.MathUtils.lerp(this.rival.position.z, zTarget, Math.min(1, dt * 3));
         const weave = Math.sin(t * 0.7) * 0.5;
         this.rival.position.set(-2.1 + weave, -0.5 + Math.sin(t * 1.3) * 0.15, rz);
