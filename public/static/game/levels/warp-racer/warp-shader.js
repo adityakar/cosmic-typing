@@ -1,8 +1,10 @@
 // ============================================
-// WARP RACER - WebGL2 fullscreen warp tunnel background
-// Procedural (no textures): star-streak tunnel + nebula.
-// Sits at z-index 1 directly above #background-canvas (which the
-// level hides while this layer is ok).
+// WARP RACER - WebGL2 deep-space starfield background
+// Faithful port of react-bits "Galaxy" (4-layer parallax starfield,
+// https://github.com/DavidHDev/react-bits, MIT + Commons Clause; used
+// as part of this game, not redistributed as a component), adapted to
+// raw WebGL2 and driven by ship speed: stars zoom toward the viewer
+// faster the faster you fly — depth, not flat streaks.
 // ============================================
 
 class WarpShaderLayer {
@@ -16,6 +18,8 @@ class WarpShaderLayer {
 
         this.speed = 0;
         this.targetSpeed = 0;
+        this.starPos = 0;      // accumulated star travel (drives layer depth)
+        this.lastTime = 0;
         this.ok = false;
 
         const gl = this.canvas.getContext('webgl2', { antialias: false, alpha: false });
@@ -44,102 +48,124 @@ class WarpShaderLayer {
         const gl = this.gl;
 
         const vsSource = `#version 300 es
+        out vec2 vUv;
         void main() {
-            // fullscreen triangle, no buffers needed
             vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0;
+            vUv = pos * 0.5 + 0.5;
             gl_Position = vec4(pos, 0.0, 1.0);
         }`;
 
+        // react-bits Galaxy fragment shader, ported to GLSL ES 3.0.
+        // Mouse interaction removed; look parameters baked as constants.
         const fsSource = `#version 300 es
         precision highp float;
         uniform float uTime;
-        uniform float uSpeed;   // 0..1 (may briefly exceed 1 for nitro)
-        uniform vec2  uRes;
+        uniform vec2 uRes;
+        uniform float uStarSpeed;
+        in vec2 vUv;
         out vec4 outColor;
 
-        float hash(vec2 p) {
+        #define NUM_LAYER 4.0
+        #define STAR_COLOR_CUTOFF 0.2
+        #define MAT45 mat2(0.7071, -0.7071, 0.7071, 0.7071)
+        #define PERIOD 3.0
+        #define DENSITY 1.15
+        #define HUE_SHIFT 140.0
+        #define SATURATION 0.7
+        #define GLOW 0.4
+        #define TWINKLE 0.35
+        #define SPEED 0.6
+        #define ROT_SPEED 0.02
+        #define FOCAL vec2(0.5, 0.55)
+
+        float Hash21(vec2 p) {
             p = fract(p * vec2(123.34, 456.21));
             p += dot(p, p + 45.32);
             return fract(p.x * p.y);
         }
-
-        float noise(vec2 p) {
-            vec2 i = floor(p), f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            float a = hash(i), b = hash(i + vec2(1, 0));
-            float c = hash(i + vec2(0, 1)), d = hash(i + vec2(1, 1));
-            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        float tri(float x) { return abs(fract(x) * 2.0 - 1.0); }
+        float tris(float x) {
+            float t = fract(x);
+            return 1.0 - smoothstep(0.0, 1.0, abs(2.0 * t - 1.0));
+        }
+        float trisn(float x) {
+            float t = fract(x);
+            return 2.0 * (1.0 - smoothstep(0.0, 1.0, abs(2.0 * t - 1.0))) - 1.0;
+        }
+        vec3 hsv2rgb(vec3 c) {
+            vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+            vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+            return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
         }
 
-        float fbm(vec2 p) {
-            float v = 0.0, amp = 0.5;
-            for (int i = 0; i < 3; i++) {
-                v += amp * noise(p);
-                p = p * 2.03 + 17.7;
-                amp *= 0.5;
+        float Star(vec2 uv, float flare) {
+            float d = length(uv);
+            float m = (0.05 * GLOW) / d;
+            float rays = smoothstep(0.0, 1.0, 1.0 - abs(uv.x * uv.y * 1000.0));
+            m += rays * flare * GLOW;
+            uv *= MAT45;
+            rays = smoothstep(0.0, 1.0, 1.0 - abs(uv.x * uv.y * 1000.0));
+            m += rays * 0.3 * flare * GLOW;
+            m *= smoothstep(1.0, 0.2, d);
+            return m;
+        }
+
+        vec3 StarLayer(vec2 uv) {
+            vec3 col = vec3(0.0);
+            vec2 gv = fract(uv) - 0.5;
+            vec2 id = floor(uv);
+            for (int y = -1; y <= 1; y++) {
+                for (int x = -1; x <= 1; x++) {
+                    vec2 offset = vec2(float(x), float(y));
+                    vec2 si = id + offset;
+                    float seed = Hash21(si);
+                    float size = fract(seed * 345.32);
+                    float glossLocal = tri(uStarSpeed / (PERIOD * seed + 1.0));
+                    float flareSize = smoothstep(0.9, 1.0, size) * glossLocal;
+
+                    float red = smoothstep(STAR_COLOR_CUTOFF, 1.0, Hash21(si + 1.0)) + STAR_COLOR_CUTOFF;
+                    float blu = smoothstep(STAR_COLOR_CUTOFF, 1.0, Hash21(si + 3.0)) + STAR_COLOR_CUTOFF;
+                    float grn = min(red, blu) * seed;
+                    vec3 base = vec3(red, grn, blu);
+                    float hue = atan(base.g - base.r, base.b - base.r) / 6.28318 + 0.5;
+                    hue = fract(hue + HUE_SHIFT / 360.0);
+                    float sat = length(base - vec3(dot(base, vec3(0.299, 0.587, 0.114)))) * SATURATION;
+                    float val = max(max(base.r, base.g), base.b);
+                    base = hsv2rgb(vec3(hue, sat, val));
+
+                    vec2 pad = vec2(
+                        tris(seed * 34.0 + uTime * SPEED / 10.0),
+                        tris(seed * 38.0 + uTime * SPEED / 30.0)
+                    ) - 0.5;
+
+                    float star = Star(gv - offset - pad, flareSize);
+                    float twinkle = trisn(uTime * SPEED + seed * 6.2831) * 0.5 + 1.0;
+                    twinkle = mix(1.0, twinkle, TWINKLE);
+                    star *= twinkle;
+                    col += star * size * base;
+                }
             }
-            return v;
+            return col;
         }
 
         void main() {
-            vec2 uv = gl_FragCoord.xy / uRes;
-            // vanishing point upper-middle (ship sits lower-center)
-            vec2 c = vec2(0.5, 0.65);
-            vec2 d = uv - c;
-            d.x *= uRes.x / uRes.y;
-            float r = length(d);
-            float ang = atan(d.y, d.x);
+            vec2 focalPx = FOCAL * uRes;
+            vec2 uv = (vUv * uRes - focalPx) / uRes.y;
 
-            // ---- nebula base ----
-            vec2 np = d * 2.5;
-            np += vec2(uTime * 0.015, uTime * 0.006); // slow drift
-            float neb = fbm(np + fbm(np * 1.7) * 0.6);
-            vec3 deep = vec3(0.055, 0.04, 0.16);      // deep indigo
-            vec3 glowA = vec3(0.10, 0.45, 0.60);      // cyan
-            vec3 glowB = vec3(0.50, 0.12, 0.55);      // magenta
-            vec3 nebCol = mix(glowA, glowB, noise(np * 0.7 + 3.1));
-            float nebAmt = smoothstep(0.45, 0.95, neb) * (0.30 + uSpeed * 0.45);
-            vec3 col = deep * (0.55 + neb * 0.5) + nebCol * nebAmt;
+            float autoRotAngle = uTime * ROT_SPEED;
+            mat2 autoRot = mat2(cos(autoRotAngle), -sin(autoRotAngle), sin(autoRotAngle), cos(autoRotAngle));
+            uv = autoRot * uv;
 
-            // ---- star streaks (3 depth layers) ----
-            float streak = 0.0;
-            vec3 streakCol = vec3(0.0);
-            for (int i = 0; i < 3; i++) {
-                float fi = float(i);
-                float n = 36.0 + fi * 28.0;                    // angular cells
-                float cellF = ang / 6.28318 * n;
-                float cell = floor(cellF);
-                float h = hash(vec2(cell, fi * 7.13));
-                float h2 = hash(vec2(cell * 1.7, fi + 4.2));
-                // radial position travels outward from the center over time
-                float v = 0.06 + uSpeed * (0.55 + h * 0.5) * (0.5 + fi * 0.28);
-                float p = fract(h2 + uTime * v);
-                // streak trail: bright head at p, tail toward center
-                float len = 0.015 + uSpeed * 0.22 * (0.4 + h * 0.6);
-                float behind = p - r;
-                // soft head, soft tail — no chopped rectangles
-                float along = smoothstep(-0.008, 0.006, behind) * smoothstep(len, len * 0.15, behind);
-                // fade in/out around the fract() wrap so streaks never pop
-                float lifecycle = smoothstep(0.0, 0.15, p) * smoothstep(1.0, 0.8, p);
-                // angular thinness
-                float aw = abs(fract(cellF) - 0.5);
-                float thin = smoothstep(0.22, 0.02, aw);
-                float star = along * lifecycle * thin * smoothstep(0.02, 0.2, r);
-                // subtle per-star tint
-                vec3 tint = mix(vec3(0.9, 0.95, 1.0), mix(glowA, glowB, h), 0.35);
-                streakCol += tint * star * (0.35 + fi * 0.3);
-                streak += star;
+            vec3 col = vec3(0.0);
+            for (float i = 0.0; i < 1.0; i += 1.0 / NUM_LAYER) {
+                float depth = fract(i + uStarSpeed);
+                float scale = mix(20.0 * DENSITY, 0.5 * DENSITY, depth);
+                float fade = depth * smoothstep(1.0, 0.9, depth);
+                col += StarLayer(uv * scale + i * 453.32) * fade;
             }
-            col += streakCol * (0.35 + uSpeed * 1.4);
 
-            // ---- warp core glow at the vanishing point ----
-            float core = smoothstep(0.26, 0.0, r) * uSpeed;
-            col += vec3(0.45, 0.75, 1.0) * core * core * 0.85;
-            col += vec3(1.0) * smoothstep(0.06, 0.0, r) * uSpeed * 0.7; // hot center
-
-            // gentle vignette so the 2D HUD pops
-            col *= 1.0 - smoothstep(0.55, 1.25, r) * 0.55;
-
+            // deep-space base tint so it's never pure black
+            col += vec3(0.012, 0.008, 0.03);
             outColor = vec4(col, 1.0);
         }`;
 
@@ -166,17 +192,16 @@ class WarpShaderLayer {
             console.error('WarpShader link error:', gl.getProgramInfoLog(prog));
             return;
         }
-        // an empty VAO is still required to draw in WebGL2
         gl.bindVertexArray(gl.createVertexArray());
         gl.useProgram(prog);
         this.uTime = gl.getUniformLocation(prog, 'uTime');
-        this.uSpeed = gl.getUniformLocation(prog, 'uSpeed');
         this.uRes = gl.getUniformLocation(prog, 'uRes');
+        this.uStarSpeed = gl.getUniformLocation(prog, 'uStarSpeed');
         gl.viewport(0, 0, this.canvas.width, this.canvas.height);
         this.ok = true;
     }
 
-    // n is 0..1 normally; nitro may push slightly above (clamped at 1.3)
+    // n is 0..1 normally; nitro may push slightly above (clamped)
     setSpeed(n) {
         this.targetSpeed = Math.max(0, Math.min(1.3, n));
     }
@@ -184,9 +209,13 @@ class WarpShaderLayer {
     render(time) {
         if (!this.ok) return;
         const gl = this.gl;
+        const dt = Math.min((time - this.lastTime) / 1000, 0.1);
+        this.lastTime = time;
         this.speed += (this.targetSpeed - this.speed) * 0.05; // ease
+        // stars fly toward the viewer; rate scales with ship speed
+        this.starPos += dt * (0.01 + this.speed * 0.16);
         gl.uniform1f(this.uTime, time / 1000);
-        gl.uniform1f(this.uSpeed, this.speed);
+        gl.uniform1f(this.uStarSpeed, this.starPos);
         gl.uniform2f(this.uRes, this.canvas.width, this.canvas.height);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }

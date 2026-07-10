@@ -69,7 +69,7 @@ class ShipScene {
         this.camera = new THREE.PerspectiveCamera(
             50, this.container.clientWidth / this.container.clientHeight, 0.1, 100);
         this.camera.position.set(0, 2.4, 5.2);
-        this.camera.lookAt(0, 0.4, -3);
+        this.camera.lookAt(0, 0.9, -6); // gentler down-tilt: horizon nearer center, track fills the floor
 
         const draco = new DRACOLoader();
         draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
@@ -103,7 +103,31 @@ class ShipScene {
         };
         window.addEventListener('resize', this.onResize);
 
+        // race world: hyperspeed track, asteroids, explosions
+        this.world = new RaceWorld(THREE, scene);
+        this.swerveX = 0;       // current lateral dodge offset
+        this.swerveTarget = 0;
+        this.swerveTimer = 0;
+
         this.mode = '3d';
+    }
+
+    // dodge sideways for ~0.7s (dir: -1 left, +1 right)
+    swerve(dir) {
+        if (this.mode !== '3d') return;
+        this.swerveTarget = dir * 1.9;
+        this.swerveTimer = 0.7;
+    }
+
+    // project a world position to 2D-canvas pixel coordinates
+    worldToScreen(worldPos) {
+        if (this.mode !== '3d' || !worldPos) return null;
+        const v = worldPos.clone().project(this.camera);
+        if (v.z > 1) return null; // behind camera
+        return {
+            x: (v.x * 0.5 + 0.5) * this.container.clientWidth,
+            y: (-v.y * 0.5 + 0.5) * this.container.clientHeight
+        };
     }
 
     // normalize a loaded ship: centered, scaled to `length` world units,
@@ -177,27 +201,51 @@ class ShipScene {
         if (this.mode !== '3d') return;
         const THREE = this.THREE;
 
-        // player banking + speed shake + gentle bob
+        this.world.update(dt, state.speedNorm);
+
+        // camera FOV widens with speed — the classic speed-feel lever
+        const targetFov = 50 + state.speedNorm * 16 + (state.nitro ? 8 : 0);
+        if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+            this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 4);
+            this.camera.updateProjectionMatrix();
+        }
+
+        // ride the winding track: look toward the curve a little ahead and
+        // roll gently into it — this is what makes it FEEL like flying
+        const d = this.world.distortionAt(0.1);
+        this.camera.lookAt(d.x * 0.55, 0.9 + d.y * 0.5, -6);
+        this.camera.rotation.z += -d.x * 0.012; // subtle banking roll
+
+        // swerve dodge decays back to center
+        if (this.swerveTimer > 0) {
+            this.swerveTimer -= dt;
+            if (this.swerveTimer <= 0) this.swerveTarget = 0;
+        }
+        this.swerveX += (this.swerveTarget - this.swerveX) * Math.min(1, dt * 6);
+
+        // player banking + swerve lean + speed shake + gentle bob
         const t = performance.now() / 1000;
-        this.player.rotation.z += ((-state.banking * 0.4) - this.player.rotation.z) * Math.min(1, dt * 8);
+        const lean = -state.banking * 0.4 - this.swerveX * 0.45;
+        this.player.rotation.z += (lean - this.player.rotation.z) * Math.min(1, dt * 8);
         this.player.position.y = Math.sin(t * 1.7) * 0.08
             + (Math.random() - 0.5) * 0.05 * state.speedNorm;
-        this.player.position.x = (Math.random() - 0.5) * 0.04 * state.speedNorm;
+        this.player.position.x = this.swerveX + (Math.random() - 0.5) * 0.04 * state.speedNorm;
         this.player.rotation.x = -0.06 * state.speedNorm; // nose-down lean at speed
 
         const boost = state.nitro ? 1.8 : 1;
         this.playerGlow.material.opacity = 0.25 + state.speedNorm * 0.45;
         this.playerGlow.scale.setScalar((0.7 + state.speedNorm * 1.1) * boost);
 
-        // rival: when ahead of the player it flies deep into the screen
-        // (small, in the left lane); when the player is ahead it slides back
-        // toward the camera and off the bottom edge
+        // rival rides the track in the left lane: ahead → deep into the
+        // screen (small, near the vanishing point); behind → drops back past
+        // the camera and is hidden entirely (no half-clipped ship at the edge)
         const rivalAheadBy = Math.max(-60, Math.min(260, -gapMeters));
-        const zTarget = Math.min(-1.5 - rivalAheadBy * 0.045, 2.5); // ahead 260m → z≈-13
+        this.rival.visible = rivalAheadBy > -35;
+        const zTarget = Math.min(-2.2 - rivalAheadBy * 0.055, 1.2); // ahead 260m → z≈-16.5
         const rz = THREE.MathUtils.lerp(this.rival.position.z, zTarget, Math.min(1, dt * 3));
-        // when the player is well ahead the rival sinks off the bottom edge
-        const rySink = Math.max(0, -rivalAheadBy) * 0.05;
-        this.rival.position.set(-2.3, 0.5 - rySink + Math.sin(t * 1.3) * 0.1, rz);
+        const weave = Math.sin(t * 0.7) * 0.5;
+        this.rival.position.set(-2.1 + weave, -0.5 + Math.sin(t * 1.3) * 0.15, rz);
+        this.rival.rotation.z = Math.cos(t * 0.7) * 0.12; // gentle banking as it weaves
         this.rivalGlow.material.opacity = 0.35;
 
         this.renderer.render(this.scene, this.camera);
@@ -248,6 +296,7 @@ class ShipScene {
 
     teardown3D() {
         if (this.onResize) window.removeEventListener('resize', this.onResize);
+        if (this.world) { this.world.destroy(); this.world = null; }
         if (this.renderer) {
             this.renderer.dispose();
             this.renderer.domElement.remove();

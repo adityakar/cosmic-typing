@@ -99,10 +99,15 @@ class WarpRacerLevel {
             word: Utils.randomChoice(words),
             index: 0,
             spawnTime: this.raceTime,
+            lockAt: this.raceTime + 1.3,   // telegraph: reticle converges first,
+            locked: false,                  // input only switches once locked
             arrivalAt: this.raceTime + RaceMath.CONSTANTS.ASTEROID_ARRIVAL,
             wobble: Math.random() * 10
         };
-        this.notify('⚠ INCOMING ASTEROID!', '#ffb347', 1.6, true);
+        if (this.ships && this.ships.mode === '3d') {
+            this.ships.world.spawnAsteroid();
+        }
+        this.notify('⚠ INCOMING ASTEROID!', '#ffb347', 1.4, true);
         AudioManager.playWarning();
     }
 
@@ -112,9 +117,10 @@ class WarpRacerLevel {
         if (this.state !== 'racing') return;
         if (key === ' ' || key === 'Shift') { this.firePowerUp(); return; }
 
-        // Asteroid takes priority, but the main word's progress is preserved
-        // (dimmed on screen, resumes untouched afterwards).
-        const onAsteroid = !!this.asteroid;
+        // A LOCKED asteroid takes priority; during the telegraph phase input
+        // still goes to the main word, and main-word progress is always
+        // preserved — no jarring mid-word swap.
+        const onAsteroid = !!(this.asteroid && this.asteroid.locked);
         const word = onAsteroid ? this.asteroid.word : this.currentWord;
         const idx = onAsteroid ? this.asteroid.index : this.wordIndex;
         const expected = word[idx];
@@ -169,7 +175,16 @@ class WarpRacerLevel {
         const pos = this.asteroidPos();
         this.score += 50;
         this.game.showScorePopup(pos.x, pos.y, 50);
-        this.game.particles.explosion(pos.x, pos.y, { count: 24, color: '#ffb347' });
+        if (this.ships && this.ships.mode === '3d' && this.ships.world.asteroid) {
+            // 3D shatter + the ship swerves through the debris
+            const world = this.ships.world;
+            const wp = world.asteroidWorldPos();
+            world.explodeAt(wp, world.asteroid.scale.x);
+            this.ships.swerve(wp.x >= 0 ? -1 : 1); // dodge away from the rock
+            world.removeAsteroid();
+        } else {
+            this.game.particles.explosion(pos.x, pos.y, { count: 24, color: '#ffb347' });
+        }
         this.game.screenShake.start(5, 150);
         AudioManager.playExplosion();
         this.asteroid = null;
@@ -265,6 +280,20 @@ class WarpRacerLevel {
             this.notify('Zorp crossed the line! Catch up!', '#ff7f7f', 2.2, false);
         }
 
+        // overtake moments — make winning/losing legible
+        const nowAhead = this.player.dist >= this.rival.dist;
+        if (this.wasAhead === undefined) this.wasAhead = nowAhead;
+        if (nowAhead !== this.wasAhead && this.raceTime > 3) {
+            this.wasAhead = nowAhead;
+            if (nowAhead) {
+                this.notify('🚀 YOU TOOK THE LEAD!', '#5aff8a', 1.8, true);
+                AudioManager.playStarCollect();
+            } else {
+                this.notify('🛸 Zorp zoomed past you!', '#ff9a7f', 1.8, true);
+                AudioManager.playAlarm();
+            }
+        }
+
         // warp visuals track speed (if the GL context dies mid-race,
         // fall back to the plain starfield instead of a black screen)
         if (this.warp) {
@@ -272,7 +301,9 @@ class WarpRacerLevel {
                 this.bgCanvas.style.display = '';
             }
             const overdrive = (this.raceTime < this.nitroUntil || hyperActive) ? 0.3 : 0;
-            this.warp.setSpeed(this.player.speed / C.MAX_SPEED + overdrive);
+            // in 3D mode the track owns the motion feel — keep the background calmer
+            const bgScale = (this.ships && this.ships.mode === '3d') ? 0.55 : 1.0;
+            this.warp.setSpeed((this.player.speed / C.MAX_SPEED) * bgScale + overdrive);
             this.warp.render(time);
         }
         AudioManager.setEngineIntensity(this.player.speed / C.MAX_SPEED);
@@ -293,6 +324,20 @@ class WarpRacerLevel {
             && this.player.dist < this.totalDist * 0.85 && !hyperActive) {
             this.spawnAsteroid();
         }
+        if (this.asteroid) {
+            // drive the 3D asteroid along its head-on approach
+            const a = this.asteroid;
+            const t = Utils.clamp((this.raceTime - a.spawnTime) / (a.arrivalAt - a.spawnTime), 0, 1);
+            if (this.ships && this.ships.mode === '3d' && this.ships.world.asteroid) {
+                this.ships.world.setAsteroidProgress(t);
+            }
+            // target lock engages after the telegraph
+            if (!a.locked && this.raceTime >= a.lockAt) {
+                a.locked = true;
+                this.notify('🎯 TARGET LOCKED — TYPE IT!', '#ff5555', 1.5, false);
+                AudioManager.playTypeLock();
+            }
+        }
         if (this.asteroid && this.shieldActive) {
             // shield eats the asteroid the moment it threatens
             this.shieldActive = false;
@@ -301,14 +346,22 @@ class WarpRacerLevel {
             this.destroyAsteroid();
         }
         if (this.asteroid && this.raceTime >= this.asteroid.arrivalAt) {
-            // impact: speed penalty, asteroid tumbles past — nothing else lost
+            // impact: speed penalty + a PROPER explosion on the hull —
+            // dramatic, but still no health loss (kid-friendly)
             this.player.speed = RaceMath.applyThrust(this.player.speed, 'penalty');
             const pos = this.asteroidPos();
-            this.game.particles.explosion(pos.x, pos.y, { count: 10, color: '#888888' });
+            if (this.ships && this.ships.mode === '3d' && this.ships.world.asteroid) {
+                const world = this.ships.world;
+                world.explodeAt(world.asteroidWorldPos(), world.asteroid.scale.x * 1.4);
+                this.ships.swerve(Math.random() < 0.5 ? -1 : 1); // knocked sideways
+                world.removeAsteroid();
+            }
+            this.game.particles.explosion(pos.x, pos.y, { count: 22, color: '#ff8844' });
             this.game.flashScreen('#ff8844');
-            this.game.screenShake.start(8, 250);
-            AudioManager.playMetallicImpact();
-            this.notify('Bumped! Keep typing!', '#ffb347', 1.5, false);
+            this.game.screenShake.start(14, 450);
+            AudioManager.playExplosion();        // the real explosion WAVs
+            AudioManager.playMetallicImpact();   // layered hull clunk
+            this.notify('💥 IMPACT! Keep typing!', '#ffb347', 1.6, true);
             this.asteroid = null;
             this.nextAsteroidAt = this.raceTime + this.asteroidDelay();
         }
@@ -369,13 +422,18 @@ class WarpRacerLevel {
     }
 
     asteroidPos() {
-        // drifts from upper-right toward the ship over its lifetime
         const a = this.asteroid;
         const t = Utils.clamp(
             (this.raceTime - a.spawnTime) / (a.arrivalAt - a.spawnTime), 0, 1);
+        // 3D mode: project the real asteroid into screen space
+        if (this.ships && this.ships.mode === '3d' && this.ships.world.asteroid) {
+            const p = this.ships.worldToScreen(this.ships.world.asteroidWorldPos());
+            if (p) return { x: p.x, y: p.y, r: Utils.lerp(16, 78, t * t) };
+        }
+        // sprite/fallback: 2D drift from upper area toward the ship
         const ship = this.shipPos();
-        const startX = this.canvas.width * 0.82;
-        const startY = this.canvas.height * 0.18;
+        const startX = this.canvas.width * 0.7;
+        const startY = this.canvas.height * 0.22;
         return {
             x: Utils.lerp(startX, ship.x + 40, Utils.easeInOutQuad(t))
                 + Math.sin(this.raceTime * 2 + a.wobble) * 12,
@@ -445,9 +503,12 @@ class WarpRacerLevel {
     }
 
     drawWordPanel(ctx, W, H) {
-        const word = this.asteroid ? this.asteroid.word : this.currentWord;
-        const idx = this.asteroid ? this.asteroid.index : this.wordIndex;
-        const dimmedMain = !!this.asteroid;
+        // The panel only switches once the asteroid LOCK engages; its word
+        // also lives at the reticle, so this doubles as a big-type mirror.
+        const onAsteroid = !!(this.asteroid && this.asteroid.locked);
+        const word = onAsteroid ? this.asteroid.word : this.currentWord;
+        const idx = onAsteroid ? this.asteroid.index : this.wordIndex;
+        const dimmedMain = onAsteroid;
 
         const letterW = 42;
         const panelW = Math.max(word.length * letterW + 70, 260);
@@ -457,8 +518,8 @@ class WarpRacerLevel {
 
         ctx.save();
         // panel
-        ctx.fillStyle = this.asteroid ? 'rgba(60,35,5,0.82)' : 'rgba(10,15,40,0.82)';
-        ctx.strokeStyle = this.asteroid ? '#ffb347' : '#4477ff';
+        ctx.fillStyle = onAsteroid ? 'rgba(60,35,5,0.82)' : 'rgba(10,15,40,0.82)';
+        ctx.strokeStyle = onAsteroid ? '#ffb347' : '#4477ff';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(px, py, panelW, panelH, 14);
@@ -468,8 +529,8 @@ class WarpRacerLevel {
         // label
         ctx.font = '600 13px Exo 2, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = this.asteroid ? '#ffb347' : '#88aaff';
-        ctx.fillText(this.asteroid ? '⚠ DESTROY THE ASTEROID!' : 'TYPE TO THRUST', W / 2, py + 20);
+        ctx.fillStyle = onAsteroid ? '#ffb347' : '#88aaff';
+        ctx.fillText(onAsteroid ? '⚠ DESTROY THE ASTEROID!' : 'TYPE TO THRUST', W / 2, py + 20);
 
         // letters
         ctx.font = '800 38px Orbitron, monospace';
@@ -578,38 +639,77 @@ class WarpRacerLevel {
         if (!this.asteroid) return;
         const { x, y, r } = this.asteroidPos();
         const a = this.asteroid;
+        const is3d = this.ships && this.ships.mode === '3d' && this.ships.world.asteroid;
 
         ctx.save();
-        // rock body
-        ctx.fillStyle = '#6b5d52';
-        ctx.strokeStyle = '#3d332c';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // craters
-        ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.beginPath();
-        ctx.arc(x - r * 0.3, y - r * 0.2, r * 0.22, 0, Math.PI * 2);
-        ctx.arc(x + r * 0.35, y + r * 0.25, r * 0.16, 0, Math.PI * 2);
-        ctx.fill();
+        if (!is3d) {
+            // sprite/fallback mode still draws the 2D rock
+            ctx.fillStyle = '#6b5d52';
+            ctx.strokeStyle = '#3d332c';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.beginPath();
+            ctx.arc(x - r * 0.3, y - r * 0.2, r * 0.22, 0, Math.PI * 2);
+            ctx.arc(x + r * 0.35, y + r * 0.25, r * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
-        // word label above
-        ctx.font = '800 22px Orbitron, monospace';
-        ctx.textAlign = 'center';
-        const done = a.word.slice(0, a.index);
-        const rest = a.word.slice(a.index);
-        const total = ctx.measureText(a.word).width;
-        ctx.fillStyle = 'rgba(10,15,40,0.8)';
-        ctx.beginPath();
-        ctx.roundRect(x - total / 2 - 10, y - r - 40, total + 20, 32, 8);
-        ctx.fill();
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#5aff8a';
-        ctx.fillText(done, x - total / 2, y - r - 16);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(rest, x - total / 2 + ctx.measureText(done).width, y - r - 16);
+        // --- futuristic targeting reticle ---
+        const locked = a.locked;
+        const tele = Utils.clamp((this.raceTime - a.spawnTime) / (a.lockAt - a.spawnTime), 0, 1);
+        // brackets converge from 2.6x radius down to snug during the telegraph
+        const rr = (r + 14) * (locked ? 1 : 2.6 - 1.6 * Utils.easeOutQuad(tele));
+        const spin = locked ? this.raceTime * 1.2 : this.raceTime * 4;
+        const pulse = locked ? 0.75 + Math.sin(this.raceTime * 10) * 0.25 : 0.9;
+        ctx.strokeStyle = locked
+            ? `rgba(255,70,70,${pulse})`
+            : `rgba(255,179,71,${0.4 + tele * 0.5})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = locked ? '#ff4646' : '#ffb347';
+        ctx.shadowBlur = 12;
+        for (let i = 0; i < 3; i++) {
+            const start = spin + (i * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.arc(x, y, rr, start, start + Math.PI * 0.42);
+            ctx.stroke();
+        }
+        if (locked) {
+            // corner ticks
+            ctx.beginPath();
+            for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+                ctx.moveTo(x + dx * rr * 0.72, y + dy * rr * 0.72);
+                ctx.lineTo(x + dx * (rr * 0.72 - 9), y + dy * (rr * 0.72 - 9));
+            }
+            ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+
+        // word label under the reticle — only once locked (telegraph phase
+        // keeps the player's attention on their current word)
+        if (locked) {
+            ctx.font = '800 24px Orbitron, monospace';
+            ctx.textAlign = 'center';
+            const done = a.word.slice(0, a.index);
+            const rest = a.word.slice(a.index);
+            const total = ctx.measureText(a.word).width;
+            const ly = y + rr + 34;
+            ctx.fillStyle = 'rgba(40,10,10,0.85)';
+            ctx.strokeStyle = `rgba(255,70,70,${pulse})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x - total / 2 - 12, ly - 24, total + 24, 34, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#5aff8a';
+            ctx.fillText(done, x - total / 2, ly);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(rest, x - total / 2 + ctx.measureText(done).width, ly);
+        }
         ctx.restore();
     }
 

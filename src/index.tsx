@@ -74,6 +74,7 @@ app.get('/', (c) => {
     <script src="/static/game/levels/cosmic-runner.js"></script>
     <script type="module" src="/static/game/levels/warp-racer/race-math.js"></script>
     <script src="/static/game/levels/warp-racer/warp-shader.js"></script>
+    <script src="/static/game/levels/warp-racer/race-world.js"></script>
     <script src="/static/game/levels/warp-racer/ship-scene.js"></script>
     <script src="/static/game/levels/warp-racer/warp-racer.js"></script>
     <script src="/static/game/ui.js"></script>
