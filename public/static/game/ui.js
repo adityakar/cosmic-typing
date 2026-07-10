@@ -583,25 +583,26 @@ class GameUI {
         const unlocked = this.game.player.getUnlockedAchievements();
         const allAchievements = Object.entries(ACHIEVEMENTS);
 
-        const achievementsHtml = allAchievements.map(([id, achievement]) => {
+        // Rotating 3D dome of achievement tiles (drag to spin) — inspired by
+        // react-bits DomeGallery, rebuilt in vanilla CSS 3D. The old flat grid
+        // grew taller than the screen and buried the BACK button.
+        const tilesHtml = allAchievements.map(([id, achievement]) => {
             const isUnlocked = unlocked.find(a => a.id === id);
             return `
-                <div class="level-card ${isUnlocked ? '' : 'locked'}" style="padding: 15px;">
-                    <span style="font-size: 2rem;">${isUnlocked ? achievement.icon : '🔒'}</span>
-                    <h3 style="font-size: 1rem; margin: 10px 0 5px;">${achievement.name}</h3>
-                    <p style="font-size: 0.8rem;">${achievement.description}</p>
+                <div class="dome-tile ${isUnlocked ? '' : 'locked'}">
+                    <div class="dome-tile-icon">${isUnlocked ? achievement.icon : '🔒'}</div>
+                    <h3>${achievement.name}</h3>
+                    <p>${achievement.description}</p>
                 </div>
             `;
         }).join('');
 
         this.overlay.innerHTML = `
-            <div class="level-select">
+            <div class="level-select dome-screen">
                 <h2>🏆 ACHIEVEMENTS</h2>
-                <p style="color: var(--text-secondary); margin-bottom: 20px;">
-                    ${unlocked.length} / ${allAchievements.length} Unlocked
-                </p>
-                <div class="levels-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
-                    ${achievementsHtml}
+                <p class="dome-count">${unlocked.length} / ${allAchievements.length} unlocked — drag to spin!</p>
+                <div class="dome-viewport" id="dome-viewport">
+                    <div class="dome-sphere" id="dome-sphere">${tilesHtml}</div>
                 </div>
                 <button class="cosmic-btn secondary back-btn" id="back-btn">
                     ← BACK
@@ -613,6 +614,61 @@ class GameUI {
             AudioManager.playClick();
             this.showMainMenu();
         });
+
+        this.initDomeGallery();
+    }
+
+    // Lay achievement tiles on a sphere band; drag to spin with inertia,
+    // slow auto-rotation when idle
+    initDomeGallery() {
+        const viewport = document.getElementById('dome-viewport');
+        const sphere = document.getElementById('dome-sphere');
+        if (!viewport || !sphere) return;
+
+        const tiles = Array.from(sphere.children);
+        const cols = Math.ceil(tiles.length / 2);
+        const yawStep = 360 / cols;
+        const RADIUS = 430;
+        tiles.forEach((el, i) => {
+            const row = i % 2;
+            const col = (i - row) / 2;
+            const yaw = col * yawStep + (row ? yawStep / 2 : 0);
+            const pitch = row ? -13 : 11;
+            el.style.transform =
+                `rotateY(${yaw}deg) rotateX(${pitch}deg) translateZ(${RADIUS}px)`;
+        });
+
+        let rotY = 0, rotX = 0, velY = 0.06, dragging = false, lastX = 0, lastY = 0;
+        viewport.addEventListener('pointerdown', (e) => {
+            dragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            viewport.setPointerCapture(e.pointerId);
+        });
+        viewport.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            rotY -= dx * 0.28;
+            velY = -dx * 0.28;
+            rotX = Utils.clamp(rotX + dy * 0.1, -14, 14);
+        });
+        const release = () => { dragging = false; };
+        viewport.addEventListener('pointerup', release);
+        viewport.addEventListener('pointercancel', release);
+
+        const loop = () => {
+            // stop silently when the screen changes (clear() wiped the DOM)
+            if (this.currentScreen !== 'achievements' || !document.getElementById('dome-sphere')) return;
+            if (!dragging) {
+                rotY += velY;
+                velY = velY * 0.95 + 0.06 * 0.05; // inertia easing into idle spin
+            }
+            sphere.style.transform = `rotateX(${-rotX}deg) rotateY(${rotY}deg)`;
+            requestAnimationFrame(loop);
+        };
+        loop();
     }
 
     // Show level intro with extended instructions display
@@ -678,12 +734,11 @@ class GameUI {
                 'Press ESC to pause the game'
             ],
             'Warp Racer': [
+                '🏁 YOUR MISSION: beat Zorp, the alien racer, to the finish line!',
                 'Type words to fire your thrusters — speed comes from YOU!',
                 'Careful: every WRONG letter gives Zorp a speed boost!',
                 'Asteroids incoming: type the locked word to blast them!',
-                'Build combos for power-ups: Nitro Surge, Star Shield, Hyperdrive!',
-                'Press SPACE to fire a ready power-up!',
-                'Beat Zorp through the finish gate to win!',
+                'Combos earn power-ups — press SPACE to fire them!',
                 'Press ESC to pause the game'
             ]
         };

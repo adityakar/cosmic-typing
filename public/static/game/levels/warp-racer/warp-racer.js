@@ -11,7 +11,7 @@ class WarpRacerLevel {
         this.id = 'space-race';
         this.name = 'Warp Racer';
         this.icon = '🚀';
-        this.description = 'Race an alien rival through the warp tunnel! Type words to fire your thrusters!';
+        this.description = 'Beat Zorp the alien racer to the finish line! Type words to fire your thrusters!';
 
         this.canvas = game.gameCanvas;
         this.state = 'ready'; // ready | racing | finished
@@ -544,11 +544,11 @@ class WarpRacerLevel {
         const idx = onAsteroid ? this.asteroid.index : this.wordIndex;
         const dimmedMain = onAsteroid;
 
-        const letterW = 42;
-        const panelW = Math.max(word.length * letterW + 70, 260);
-        const panelH = 88;
+        const letterW = 52;
+        const panelW = Math.max(word.length * letterW + 80, 300);
+        const panelH = 104;
         const px = W / 2 - panelW / 2;
-        const py = H - panelH - 26;
+        const py = H - panelH - 92; // clearly above the screen bottom
 
         ctx.save();
         // panel
@@ -567,7 +567,7 @@ class WarpRacerLevel {
         ctx.fillText(onAsteroid ? '⚠ DESTROY THE ASTEROID!' : 'TYPE TO THRUST', W / 2, py + 20);
 
         // letters
-        ctx.font = '800 38px Orbitron, monospace';
+        ctx.font = '800 48px Orbitron, monospace';
         const startX = W / 2 - ((word.length - 1) * letterW) / 2;
         for (let i = 0; i < word.length; i++) {
             const x = startX + i * letterW;
@@ -577,13 +577,13 @@ class WarpRacerLevel {
                 // highlight box behind the current letter
                 ctx.fillStyle = 'rgba(255,255,255,0.16)';
                 ctx.beginPath();
-                ctx.roundRect(x - letterW / 2 + 4, py + 32, letterW - 8, 46, 6);
+                ctx.roundRect(x - letterW / 2 + 4, py + 34, letterW - 8, 58, 6);
                 ctx.fill();
                 ctx.fillStyle = '#ffffff';
             } else {
                 ctx.fillStyle = 'rgba(255,255,255,0.45)';
             }
-            ctx.fillText(word[i], x, py + 68);
+            ctx.fillText(word[i], x, py + 82);
         }
 
         // dimmed main word reminder while an asteroid is active
