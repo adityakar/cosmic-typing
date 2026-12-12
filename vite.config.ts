@@ -1,5 +1,5 @@
 import build from '@hono/vite-build/cloudflare-pages'
-import devServer from '@hono/vite-dev-server'
+import devServer, { defaultOptions } from '@hono/vite-dev-server'
 import adapter from '@hono/vite-dev-server/cloudflare'
 import { defineConfig } from 'vite'
 
@@ -8,6 +8,7 @@ export default defineConfig({
     build(),
     devServer({
       adapter,
+      exclude: [...defaultOptions.exclude, /^\/src\/sky\//],
       entry: 'src/index.tsx'
     })
   ]

@@ -1,71 +1,38 @@
-# Cosmic Typing 🚀
+# Cosmic Typing · Sky Sprint
 
-A fun, kid-friendly typing game with a space theme. Built for young beginner typists.
+Fly a tiny plane by typing the words in the rings. Press Enter to start, use the arrow keys to choose a course and Escape to pause. On touch screens, tap the letters on the flight deck. The gear opens instructions, sound, motion and keyboard settings. The plane icon opens your hangar.
 
-**[▶️ Play Now](https://typing.krishvik.com)**
+| Flight | Goal | Reward |
+| --- | --- | --- |
+| Breezy Isles | Learn the controls with short words. | Lagoon Blue |
+| Sunset Canyon | Race Pip or Kit at a pace based on your recent typing. | Pip and the Blue Bolt, Sunbeam paint |
+| Aurora Peaks | Type a program to steer toward the star and lead an air show. | Luna and the Moon Glider, Nebula Violet paint |
 
-[![Cosmic Typing Gameplay](public/static/images/og.jpeg)](https://typing.krishvik.com)
+A slip keeps your progress. At a fork, the first letter selects a ring. Take the left ring to protect your streak from one mistake or the right ring for double points on the next three words. Three clean words light up rainbow trails. Every five rings earn a star. Finish even if your rival gets there first.
 
-![License](https://img.shields.io/badge/license-MIT-blue)
+The speed calculation uses five correct letters per word and excludes pauses. Accuracy counts every attempted letter, including mistakes protected by a shield. Records, unlocks and preferences stay in this browser. The game sends no keystrokes to a server.
 
-## Features
+Use the four corners button for full screen where supported. On iPhone, use Safari’s Share menu, Add to Home Screen and Open as Web App. System indicators can remain visible.
 
-- 🎮 **Three Game Modes**: Asteroid Defense, Cosmic Runner, and Warp Racer
-- 📖 **Word-Based Typing**: Age-appropriate vocabulary, not random letters
-- 🔥 **Combo System**: Power-ups unlock as combos build
-- ⭐ **Star Ratings**: Angry Birds-style progression (1-3 stars per level)
-- 🎯 **Adaptive Difficulty**: Tracks weak letters and adjusts accordingly
-- ✨ **Visual Effects**: Particle explosions, screen shake, parallax backgrounds
-- 🔊 **Audio Feedback**: Sound effects and background music
+## Development
 
-## Quick Start
+Use Node 22 or later. Run the browser check in a fresh Playwright session because it completes the courses and saves local scores in that session.
 
-```bash
-# Install dependencies
-npm install
-
-# Run development server
+```sh
+npm ci
+npm test
 npm run dev
-
-# Build for production
+# In another terminal use the URL Vite printed
+playwright-cli -s=sky-test open http://localhost:5173/
+playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
+playwright-cli -s=sky-test close
 npm run build
-
-# Deploy to Cloudflare Pages
-npm run deploy:prod
+npm run build:aws
 ```
 
-## Tech Stack
+Hono serves Sky Sprint at `/` and the original game at `/classic`. The static build also provides `/classic/index.html`. Vite bundles the flight client separately. The Three.js WebGL2 scene loads after Play. A lightweight flight view keeps the same rules if the GPU or a model is unavailable. All new assets are local. See [credits](public/static/sky/credits.txt). No API keys are needed at runtime.
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | Vanilla JS + HTML5 Canvas |
-| Backend | [Hono](https://hono.dev/) |
-| Audio | Web Audio API |
-| Hosting | Cloudflare Pages |
-| Storage | localStorage |
-
-## Project Structure
-
-```
-├── src/
-│   └── index.tsx           # Hono app entry point
-├── public/static/
-│   ├── style.css           # Styles
-│   ├── audio/              # Sound effects & music
-│   └── game/
-│       ├── main.js         # Game controller
-│       ├── audio.js        # Audio manager
-│       ├── particles.js    # Particle system
-│       ├── player.js       # Player profile & progress
-│       ├── words.js        # Word dictionary
-│       ├── ui.js           # UI components
-│       └── levels/
-│           ├── asteroid-defense.js
-│           └── cosmic-runner/
-└── package.json
-```
-
-## Game Modes
+## Cosmic Typing Classic
 
 ### Asteroid Defense 🌍
 Type letters to shoot falling asteroids before they hit Earth. Complete waves to earn stars.

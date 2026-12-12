@@ -1,0 +1,109 @@
+const notes = [523, 659, 784, 880, 1047, 1175, 1319, 1568]
+// Match the level of each score to the little propeller and typing tones.
+const tracks = { hangar: 0.24, soar: 0.35, sunset: 0.26, aurora: 0.23 }
+const levels = {
+  start: 0.82,
+  pass: 0.28,
+  turbo: 0.94,
+  shield: 0.55,
+  combo: 0.62,
+  stars: 0.34,
+  spin: 0.6,
+  clone: 0.65,
+  motor: 0.41,
+  win: 0.31
+}
+
+export class AudioTrack {
+  clips = {}
+  gains = {}
+  track = ''
+  enabled = false
+
+  configure(prefs) {
+    this.prefs = prefs
+    this.enabled = prefs.sound
+    if (!this.enabled) {
+      this.pauseClips()
+      this.ctx?.suspend().catch(() => {})
+      return
+    }
+    if (!this.ctx && window.AudioContext) {
+      try {
+        this.ctx = new AudioContext()
+      } catch {}
+    }
+    this.ctx?.resume().catch(() => {})
+    for (const name of Object.keys(this.clips)) this.mix(name)
+    if (this.track) this.music(this.track)
+  }
+
+  mix(name) {
+    const clip = this.clips[name]
+    if (this.ctx && !this.gains[name]) {
+      try {
+        const gain = this.ctx.createGain()
+        this.ctx.createMediaElementSource(clip).connect(gain).connect(this.ctx.destination)
+        this.gains[name] = gain
+      } catch {
+        /* Use native volume on browsers without media source nodes. */
+      }
+    }
+    const gain = this.gains[name]
+    if (gain) gain.gain.value = this.volume(name)
+    else clip.volume = this.volume(name)
+  }
+
+  volume(name) {
+    if (name.startsWith('radio/')) return 0.73
+    return tracks[name] ? tracks[name] * this.prefs.music : levels[name] * this.prefs.effects
+  }
+
+  music(name) {
+    if (this.track !== name) this.stop()
+    this.track = name
+    this.play(name, true)
+    if (name !== 'hangar') this.play('motor', true)
+  }
+
+  pauseClips() {
+    for (const clip of Object.values(this.clips)) clip.pause()
+  }
+
+  stop() {
+    this.track = ''
+    this.pauseClips()
+  }
+
+  say(line) {
+    if (!this.enabled || !this.prefs.voice || (this.speaker && !this.speaker.paused)) return
+    this.speaker = this.play('radio/' + line)
+  }
+
+  play(name, loop = false) {
+    if (!this.enabled) return
+    const clip = (this.clips[name] ??= new Audio('/static/sky/' + name + '.mp3'))
+    this.mix(name)
+    clip.loop = loop
+    if (!loop) clip.currentTime = 0
+    clip.play().catch(() => {})
+    return clip
+  }
+
+  note(step, delay = 0) {
+    const ctx = this.ctx
+    if (!ctx || !this.enabled || !this.prefs.effects) return
+    const at = ctx.currentTime + delay
+    const voice = ctx.createOscillator()
+    const gain = ctx.createGain()
+    voice.type = 'sine'
+    voice.frequency.value = notes[step % notes.length] || 220
+    if (step < 0) voice.frequency.exponentialRampToValueAtTime(130, at + 0.14)
+    gain.gain.setValueAtTime(0.001, at)
+    gain.gain.exponentialRampToValueAtTime(0.11 * this.prefs.effects, at + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.23)
+    voice.connect(gain).connect(ctx.destination)
+    voice.start(at)
+    voice.stop(at + 0.24)
+  }
+}

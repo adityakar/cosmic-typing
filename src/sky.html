@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sky Sprint">
+  <meta name="theme-color" content="#0755ba">
+  <title>Sky Sprint · Cosmic Typing</title>
+  <meta name="description" content="Take the controls with your keyboard. Fly a tiny red plane through three magical skies and make your own aerobatics with code.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sky Sprint · Cosmic Typing">
+  <meta property="og:description" content="Type to fly, race Pip and code an air show in three magical skies.">
+  <meta property="og:image" content="https://typing.krishvik.com/static/sky/poster.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/static/sky/cover.webp" as="image">
+  <link rel="stylesheet" href="/static/flight/style.css">
+  <script type="module" src="/static/flight/main.js"></script>
+</head>
+<body>
+  <main id="home">
+    <div class="brand">
+      <svg width="44" height="40" viewBox="0 0 48 40" fill="none" aria-hidden="true">
+        <circle cx="23" cy="21" r="14" fill="#ffc535" stroke="#fff" stroke-width="2.5"/>
+        <ellipse cx="23" cy="21" rx="22" ry="6" transform="rotate(-26 23 21)" stroke="#fff" stroke-width="3.5"/>
+        <path fill="#fff" d="M39 0l1.8 5.2L46 7l-5.2 1.8L39 14l-1.8-5.2L32 7l5.2-1.8z"/>
+      </svg> Cosmic Typing
+    </div>
+    <div id="title">
+      <h1><img src="/static/sky/logo.webp" alt="Sky Sprint"></h1>
+      <button id="play"><svg viewBox="0 0 24 24"><path d="M4 3.5Q4 0 7 2L22 10Q25 12 22 14L7 22Q4 24 4 20Z"/></svg><span>Play</span></button>
+      <div class="enter">Press <kbd>Enter ↵</kbd></div>
+    </div>
+    <nav id="routes" aria-label="Choose a flight"></nav>
+  </main>
+  <section id="game" hidden aria-label="Flight"></section>
+  <aside id="tools">
+    <button class="round" id="hangar" aria-label="Your hangar" title="Your hangar">
+      <svg viewBox="0 0 24 24"><path d="M10.5 3Q12-1 13.5 3L14 8l8 5v2.6l-8-2.5-.5 5.5 3 2.4v1.7L12 21.6l-4.5 1.1V21l3-2.4-.5-5.5-8 2.5V13l8-5Z" transform="rotate(36 12 12)"/></svg>
+    </button>
+    <button class="round" id="expand" aria-label="Full screen"></button>
+    <button class="round" id="sound" aria-label="Sound"></button>
+    <button class="round" id="options" aria-label="Settings and instructions"></button>
+  </aside>
+  <dialog id="panel" aria-labelledby="heading"></dialog>
+  <noscript>Turn on JavaScript to fly.</noscript>
+</body>
+</html>
