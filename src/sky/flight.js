@@ -1,7 +1,7 @@
 export const routes = [
   { name: 'Breezy Isles', art: 'isle', description: 'Short words' },
   { name: 'Sunset Canyon', art: 'mesa', description: 'Race Pip' },
-  { name: 'Aurora Peaks', art: 'peak', description: 'Code flight' }
+  { name: 'Aurora Peaks', art: 'peak', description: 'Spelling Bee' }
 ]
 
 export function keyLetter(event) {

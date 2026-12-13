@@ -18,7 +18,7 @@ const paths = {
 }
 const emblem = (item) =>
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="' + paths[item] + '"/></svg>'
-export function instruments(game, race, keys, pilot, send, use) {
+export function instruments(game, race, keys, pilot, send, use, help) {
   game.classList.toggle('keyboard', keys)
   game.innerHTML = `
  <div id="scene">
@@ -28,7 +28,11 @@ export function instruments(game, race, keys, pilot, send, use) {
    <section id="instructions">
      <div id="start" role="timer"></div>
      <div id="engine" role="status"></div>
-     <div id="context"></div>
+     <div id="context" hidden></div>
+     <div id="beeActions" hidden>
+       <button id="listen" title="Replay word (Left arrow)">${icon('sound')}<span>Replay</span></button>
+       <button id="clue" title="Reveal a letter (Right arrow)">${icon('hint')} Hint</button>
+     </div>
      <div id="words" aria-live="polite"></div>
      <div id="timer"><i></i></div>
      <div id="hint"></div>
@@ -40,8 +44,19 @@ export function instruments(game, race, keys, pilot, send, use) {
 
  </div>
  <div id="deck" ${keys ? '' : 'hidden'}>${rows.map((row) => '<div>' + [...row].map((k) => '<button data-key="' + k + '">' + k + '</button>').join('') + '</div>').join('')}</div>`
+  for (const key of ['listen', 'clue'])
+    $(key).onclick = (e) => {
+      e.currentTarget.blur()
+      help(key)
+    }
   const tap = (e) => {
-    if (e.target.dataset.key) send(e.target.dataset.key)
+    if (e.target.dataset.key) {
+      const key = e.target
+      key.classList.add('pressed')
+      clearTimeout(key.releaseKey)
+      key.releaseKey = setTimeout(() => key.classList.remove('pressed'), 86)
+      send(key.dataset.key)
+    }
   }
   $('deck').onpointerdown = (e) => {
     if (e.button === 0) tap(e)
@@ -66,10 +81,16 @@ export function instruments(game, race, keys, pilot, send, use) {
     until = race.time + seconds
   }
   function sync() {
-    const { offset, hint, options, held, timed, remaining, command, streak } = race
+    const { offset, hint, options, held, timed, remaining, bee, streak } = race
+    const spelling = bee?.entry
     const available = timed && remaining > 0
     const key = [
       race.phase,
+      bee?.silent,
+      bee?.offerHint,
+      bee?.shown?.size,
+      bee?.extra,
+      race.listening > 0,
       race.ready,
       !!race.countdown,
       race.words,
@@ -92,7 +113,7 @@ export function instruments(game, race, keys, pilot, send, use) {
           i
         ) => `<div class="ticket ${available ? 'pick' : ''} ${items[item]?.power === 2 ? 'rare' : ''}">
      ${available ? `<label>${emblem(item)} ${items[item].name}</label>` : ''}
-     <span id="${i ? 'second' : 'target'}">${[...word].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + c + '</i>').join('')}</span>
+     <span id="${i ? 'second' : 'target'}">${[...(spelling ? bee.mask(offset) : word)].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + c + '</i>').join('')}</span>
    </div>`
       )
       .join('')
@@ -125,16 +146,25 @@ export function instruments(game, race, keys, pilot, send, use) {
     } else if (!hint && race.phase !== 'race') {
       $('hint').textContent = race.ready ? 'Cleared to land!' : 'Type to land'
     }
-    $('context').textContent = command
-      ? [
-          'If the star is left, then left, else right',
-          'Repeat twice',
-          'Spin twice',
-          'Create wingmen',
-          'Loop forever',
-          'Circle the plane'
-        ][Math.max(0, command.index - 4)] + (command.star ? '  ★ ' + command.star : '')
-      : ''
+    $('instructions').classList.toggle('bee', !!spelling)
+    $('context').hidden = $('beeActions').hidden = !spelling
+    if (spelling) {
+      const mask = bee.mask(offset)
+      const blocked = !mask.includes('_') || !!bee.extra
+      $('context').textContent = spelling.clue
+      $('clue').disabled = blocked
+      $('clue').classList.toggle('offer', bee.offerHint && !blocked)
+      $('listen').classList.toggle('talking', race.listening > 0 && !bee.silent)
+      $('listen').querySelector('span').textContent = bee.silent ? 'Sound' : 'Replay'
+      $('hint').textContent =
+        bee.extra && mask.includes('_')
+          ? 'Missing letter · ' + bee.extra
+          : hint
+            ? bee.offerHint && !blocked
+              ? 'Try a hint!'
+              : 'Try again'
+            : ''
+    }
     $('chain').textContent = streak >= 2 ? streak + '× streak' : ''
     $('timer').hidden = !available
     const item = $('item')
@@ -167,7 +197,7 @@ export function instruments(game, race, keys, pilot, send, use) {
       .forEach((b) =>
         b.classList.toggle(
           'mark',
-          options.some((o) => o.word[offset] === b.dataset.key)
+          race.practice && !spelling && options.some((o) => o.word[offset] === b.dataset.key)
         )
       )
   }
@@ -198,7 +228,8 @@ export function instruments(game, race, keys, pilot, send, use) {
       (dot, i) => (dot.style.left = ((i ? r.rivals[i - 1].distance : r.distance) * 100) / r.length + '%')
     )
     $('course').firstElementChild.style.width = (r.distance * 100) / r.length + '%'
-    if (r.duration) $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
+    if (r.duration)
+      $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
     const incoming = r.threat
     const counter =
       incoming && r.shield > incoming.left

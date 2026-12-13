@@ -15,6 +15,11 @@ async (page) => {
   const press = (key) => page.keyboard.press(key)
   const prompt = () => page.locator('#target').textContent()
   const results = []
+  // This Playwright check runs against the Vite development server.
+  const dictionary = await page.evaluate(async () => {
+    const { bank } = await import('/src/sky/word-bank.js')
+    return Object.fromEntries(bank.map(({ word, clue }) => [clue, word]))
+  })
   check(
     await page.evaluate(() => !localStorage.getItem('sky-sprint-v1')),
     'Use a fresh browser profile for this test'
@@ -117,7 +122,13 @@ async (page) => {
         awards++
       }
       const fork = await page.locator('#second').count()
-      const word = fork && choices++ % 2 ? await page.locator('#second').textContent() : await prompt()
+      let word = fork && choices++ % 2 ? await page.locator('#second').textContent() : await prompt()
+      if (word.includes('_')) {
+        check(level === 2, 'unexpected spelling prompt')
+        word = dictionary[await page.locator('#context').textContent()]
+        check(!!word, 'unknown spelling clue')
+        await page.waitForTimeout(820)
+      }
       if (word === 'land') {
         landed = true
         await page.keyboard.type(word, { delay: 225 })
@@ -134,6 +145,16 @@ async (page) => {
       await page.locator('#next').evaluate((el) => el === document.activeElement),
       'incorrect result focus'
     )
+    if (level === 2) {
+      check(await page.locator('.report').isVisible(), 'missing spelling report')
+      check((await page.locator('#next').innerText()).trim() === 'Home', 'last flight returns home')
+      check(
+        await page.evaluate(
+          () => Object.keys(JSON.parse(localStorage.getItem('sky-sprint-v1')).book).length > 0
+        ),
+        'empty notebook'
+      )
+    } else check((await page.locator('#homeBtn').innerText()).trim() === 'Home', 'missing Home button')
     results.push({ awards, choices, text: await page.locator('dialog').innerText() })
     await press('Enter')
   }

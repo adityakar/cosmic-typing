@@ -2,8 +2,7 @@ import { uniform, positionGeometry, vec2, vec3, color, texture, select, mix, Fn 
 import * as T from 'three/webgpu'
 import { paints } from './flight.js'
 
-// Dimensions in fox.glb local units. Use the same set of materials and
-// uniforms for the pilot and the two copies in the air show.
+// Dimensions in fox.glb local units. Share uniforms across the airframe.
 export function preparePlane(plane, paint) {
   const prop = uniform(0)
   const livery = new T.Color(paints[paint].color)

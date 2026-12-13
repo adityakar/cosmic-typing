@@ -177,17 +177,20 @@ test('one word of assisted input drives the same distance at phone and desktop r
   }
   assert.equal(driveFrames(30), driveFrames(120))
 })
-test('code branches alternate and the air show keeps running during subsequent input', () => {
-  const r = race('racer', 2)
-  const stars = []
-  for (let i = 0; i < 24; i++) {
-    if (r.command?.index === 0) stars.push(r.star)
-    word(r)
-    r.use()
-  }
-  assert.deepEqual(stars.slice(0, 2), ['left', 'right'])
-  assert.ok(r.orbit && r.wingmen)
-  assert.ok(r.events.some((e) => e.name === 'roll'))
+test('Aurora alternates masked words and visible powers with a spelling streak reward',()=>{
+ const r=race('racer',2)
+ for(let i=0;i<3;i++) {
+  assert.equal(r.bee.entry.word,r.options[0].word)
+  word(r)
+ }
+ assert.ok(r.boost>0)
+ assert.equal(r.bee.entry,null)
+ assert.equal(r.options.length,2)
+ assert.ok(r.timed)
+ word(r,1)
+ assert.equal(r.bee.report.completed,3)
+ assert.ok(r.held)
+ assert.ok(r.bee.entry)
 })
 test('race rewards should not import speed and scores from old untimed flights', async () => {
   const { importRecords, canFly } = await import('../src/sky/flight.js')

@@ -26,7 +26,7 @@ const levels = {
   combo: 0.62,
   stars: 0.34,
   spin: 0.6,
-  clone: 0.65,
+  open: 0.38,
   motor: 0.41,
   ready: 0.42,
   rescue: 0.66,
@@ -91,7 +91,70 @@ export class AudioTrack {
     }
   }
 
+  // A single sprite for the current class. A late response may prepare
+  // the next word, but can never play a stale prompt over the current one.
+  prepareWords(level) {
+    if (!this.ctx || !this.enabled || this.words?.level === level) return
+    const pack = (this.words = { level })
+    pack.ready = fetch('/static/sky/bee-' + level + '.mp3')
+      .then((r) => {
+        if (!r.ok) throw Error('Audio unavailable')
+        return r.arrayBuffer()
+      })
+      .then((data) => this.ctx.decodeAudioData(data))
+      .then((buffer) => {
+        pack.buffer = buffer
+      })
+      .catch(() => {
+        if (this.words === pack) this.words = null
+      })
+  }
+
+  endWord() {
+    this.speechRequest = null
+    this.wordSource?.stop()
+    this.wordSource = null
+  }
+
+  async pronounce(bee) {
+    this.endWord()
+    if (!bee.entry) return
+    this.speaker?.pause()
+    const ctx = this.ctx
+    bee.silent = true
+    const pack = this.words
+    if (!this.enabled || !ctx || pack?.level !== bee.level) return
+    const request = (this.speechRequest = {})
+    const entry = bee.entry
+    try {
+      if (ctx.state !== 'running') await ctx.resume()
+      if (!pack.buffer) await pack.ready
+      if (
+        this.speechRequest !== request ||
+        !this.enabled ||
+        this.words !== pack ||
+        !pack.buffer ||
+        bee.entry !== entry ||
+        ctx.state !== 'running'
+      )
+        return
+      this.speaker?.pause()
+      const source = ctx.createBufferSource()
+      source.buffer = pack.buffer
+      source.connect(ctx.destination)
+      source.onended = () => {
+        if (this.wordSource === source) this.wordSource = null
+      }
+      source.start(ctx.currentTime + 0.135, entry.start / 1000, entry.duration / 1000)
+      this.wordSource = source
+      bee.silent = false
+    } catch {
+      /* Keep the clue and extra letters if this browser cannot decode a prompt. */
+    }
+  }
+
   pauseClips() {
+    this.endWord()
     for (const clip of Object.values(this.clips)) clip.pause()
   }
 
@@ -101,6 +164,7 @@ export class AudioTrack {
   }
 
   say(line, priority = false) {
+    if (this.wordSource) return
     if (priority) this.speaker?.pause()
     if (!this.enabled || !this.prefs.voice || (this.speaker && !this.speaker.paused)) return
     this.speaker = this.play('radio/' + line)
@@ -125,10 +189,26 @@ export class AudioTrack {
     if (!boost) this.clips.afterburn?.pause()
     if (this.gains[this.track]) {
       const gain = this.gains[this.track].gain
-      gain.setTargetAtTime(this.volume(this.track) * (slow ? 0.44 : 1), this.ctx.currentTime, 0.08)
+      gain.setTargetAtTime(
+        this.volume(this.track) * (this.wordSource ? 0.19 : slow ? 0.44 : 1),
+        this.ctx.currentTime,
+        0.08
+      )
     }
+    if (this.gains.afterburn)
+      this.gains.afterburn.gain.setTargetAtTime(
+        this.volume('afterburn') * (this.wordSource ? 0.2 : 1),
+        this.ctx.currentTime,
+        0.04
+      )
     const clip = this.clips.motor
     if (!clip || clip.paused) return
+    if (this.gains.motor)
+      this.gains.motor.gain.setTargetAtTime(
+        this.volume('motor') * (this.wordSource ? 0.3 : 1),
+        this.ctx.currentTime,
+        0.06
+      )
     clip.preservesPitch = false
     const pitch = onGrid
       ? 0.83 + 0.28 * Math.max(0, 1 - countdown / 3)

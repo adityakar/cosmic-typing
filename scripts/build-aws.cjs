@@ -41,7 +41,7 @@ const notFoundHtml = `<!DOCTYPE html>
     <title>Redirecting...</title>
 </head>
 <body>
-    <p>Redirecting to <a href="/">Cosmic Typing</a>...</p>
+    <p>Redirecting to <a href="/">Sky Sprint</a>...</p>
 </body>
 </html>`
 

@@ -1,8 +1,10 @@
 import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import './style.css'
+import { readBook } from './spelling.js'
 import './race.css'
 import './briefing.css'
+import './bee.css'
 import './welcome.css'
 import { welcome } from './welcome.js'
 import { classPicker, briefing } from './briefing.js'
@@ -42,7 +44,8 @@ let prefs = {
   keys: matchMedia('(pointer:coarse)').matches
 }
 const overridden = new Set()
-let best = [],
+let book = {},
+  best = [],
   paint = 0,
   pilot = 'fox'
 try {
@@ -60,7 +63,9 @@ try {
     if (Number.isInteger(saved.prefs?.laps) && saved.prefs.laps >= 1 && saved.prefs.laps <= 5)
       prefs.laps = saved.prefs.laps
     if (Object.hasOwn(classes, saved.prefs?.mode)) prefs.mode = saved.prefs.mode
-    if (['auto', 'low', 'high', 'ultra'].includes(saved.prefs?.quality)) prefs.quality = saved.prefs.quality
+    if (['auto', 'low', 'high', 'ultra'].includes(saved.prefs?.quality))
+      prefs.quality = saved.prefs.quality
+    book = readBook(saved.book)
     best = importRecords(saved)
     if (typeof saved.pilot === 'string' && canFly(saved.pilot, best)) pilot = saved.pilot
     if (Number.isInteger(saved.paint) && unlocked(saved.paint, best)) paint = saved.paint
@@ -72,7 +77,7 @@ function save() {
   try {
     localStorage.setItem(
       'sky-sprint-v1',
-      JSON.stringify({ version: 2, prefs: savedPrefs, best, paint, pilot })
+      JSON.stringify({ version: 2, prefs: savedPrefs, best, paint, pilot, book })
     )
   } catch {}
 }
@@ -82,7 +87,11 @@ function displayControl() {
   const installed =
     navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   screenButton.hidden = !full && (installed || (home.hidden && !canExpand(document)))
-  const label = full ? 'Exit full screen' : canExpand(document) ? 'Full screen' : 'How to play full screen'
+  const label = full
+    ? 'Exit full screen'
+    : canExpand(document)
+      ? 'Full screen'
+      : 'How to play full screen'
   screenButton.title = label
   screenButton.setAttribute('aria-label', label)
   screenButton.innerHTML = icon(full ? 'contract' : 'expand')
@@ -130,7 +139,7 @@ function menu() {
     .map(
       ({ name, art, description }, i) =>
         `<button class="card" aria-label="${i + 1}. ${name}, ${i === 1 ? 'Race ' + pilots[rivalFor(pilot)].name : description}" style="background-image:url(/static/sky/${art}-card.webp)">
-      <b>${i + 1}</b><span>${name}</span>${stars(best[i]?.stars || 0)}
+      <b>${i + 1}</b><span>${name}</span>${i === 2 ? '<em>Spelling Bee</em>' : ''}${stars(best[i]?.stars || 0)}
     </button>`
     )
     .join('')
@@ -155,6 +164,25 @@ async function hangar() {
     )
   })
 }
+function notebook() {
+  const words = Object.keys(book).sort()
+  if (!words.length) return '<p>Fly Aurora Peaks to collect your first words.</p>'
+  return [0, 1, 2]
+    .map((level) => {
+      const list = words.filter((word) => book[word] === level)
+      if (!list.length) return ''
+      return (
+        '<h3>' +
+        ['Practise again', 'One clean flight', 'Mastered'][level] +
+        ' · ' +
+        list.length +
+        '</h3><div class="practiceList">' +
+        list.map((w) => '<span>' + w + '</span>').join('') +
+        '</div>'
+      )
+    })
+    .join('')
+}
 function settings() {
   menuSound()
   panel.innerHTML = `<button class="round close" aria-label="Close">${icon('close')}</button>
@@ -162,13 +190,16 @@ function settings() {
     <nav class="tabs" aria-label="Pilot options">
       <button aria-pressed="true">Settings</button>
       <button aria-pressed="false">How to fly</button>
+      <button aria-pressed="false">Word book</button>
     </nav>
+    <section id="book" hidden><p>Spell a word without mistakes or hints on two flights to master it.</p>${notebook()}</section>
     <div id="guide" hidden>
     <img class="pilot" src="/static/sky/fox-front.webp" alt="">
     <p>Type the words to fly. Each letter adds thrust. Slow down for too long and a rescue balloon will take you back to a checkpoint.</p>
     <p>Beat the timer to pocket an item. Choose the first letter of either word at a fork. Longer words earn stronger powers. Press Space or tap the item to use it.</p>
     <p>Protect your lead with a shield or flares. A Star Rocket chases the pilot ahead. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
-    <p>Choose 1–5 laps. Type launch during the countdown. Get it right before GO without a mistake for a Perfect Launch boost! Type land on approach. A shield stops one hit. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
+    <p>Choose 1–5 laps. Type launch during the countdown. Get it right before GO without a mistake for a Perfect Launch boost! Type land on approach. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
+    <p>In Aurora Peaks, listen and spell the whole word using Indian English spellings. Press ← to hear it again or → for a letter. After three clean spellings, earn a boost. Replay as often as you like.</p>
     <p>Use ← → to pick a course and Esc to pause.</p>
     </div>
     <div id="mix">
@@ -193,8 +224,9 @@ function settings() {
     (el, i) =>
       (el.onclick = () => {
         tabs.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)))
-        $('mix').hidden = i === 1
-        $('guide').hidden = i === 0
+        $('mix').hidden = i !== 0
+        $('guide').hidden = i !== 1
+        $('book').hidden = i !== 2
         audio.note(i + 1)
       })
   )
@@ -233,7 +265,11 @@ window.addEventListener('keydown', (e) => {
   // Play receives focus after the reveal. Don't let a held start key activate it.
   if (e.repeat && !home.hidden && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
   if (home.inert || e.repeat) return
-  if (home.hidden || e.target.closest('select') || (e.key === 'Enter' && e.target.closest('#mode,#laps')))
+  if (
+    home.hidden ||
+    e.target.closest('select') ||
+    (e.key === 'Enter' && e.target.closest('#mode,#laps'))
+  )
     return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault()
@@ -258,7 +294,8 @@ $('laps').onclick = () => {
     '</button><h2 id="heading">How many laps?</h2><div class="lapChoices">' +
     [1, 2, 3, 4, 5]
       .map(
-        (n) => '<button data-laps="' + n + '" aria-pressed="' + (n === prefs.laps) + '">' + n + '</button>'
+        (n) =>
+          '<button data-laps="' + n + '" aria-pressed="' + (n === prefs.laps) + '">' + n + '</button>'
       )
       .join('') +
     '</div><p>Choose one for a quick flight or five for a marathon.</p>'
@@ -290,6 +327,11 @@ classPicker($('mode'), panel, prefs, () => {
 menu()
 
 const audio = new AudioTrack()
+panel.addEventListener('beforetoggle', (e) => {
+  if (!prefs.sound || !audio.enabled) return
+  const cue = audio.play('open')
+  if (cue) cue.playbackRate = e.newState === 'open' ? 1.1 : 0.8
+})
 welcome(prefs, save, () => {
   controls()
   audio.configure(prefs)
@@ -303,7 +345,8 @@ function menuSound() {
 }
 $('routes').addEventListener('click', menuSound)
 window.addEventListener('keydown', (e) => {
-  if (!home.inert && !home.hidden && !panel.open && ['ArrowLeft', 'ArrowRight'].includes(e.key)) menuSound()
+  if (!home.inert && !home.hidden && !panel.open && ['ArrowLeft', 'ArrowRight'].includes(e.key))
+    menuSound()
 })
 let flight, world, instruments, frame, load
 let previousTick = 0,
@@ -312,15 +355,17 @@ async function launch() {
   cleanup()
   document.activeElement?.blur()
   const current = (flight = new Race(id, prefs.mode, pilot, best[id]?.recent, {
+    book,
     laps: prefs.laps,
     cinematic: prefs.cinematic && prefs.motion
   }))
   home.hidden = true
   game.hidden = false
-  instruments = makeHud(game, flight, prefs.keys, pilot, type, use)
+  instruments = makeHud(game, flight, prefs.keys, pilot, type, use, help)
   controls()
   audio.configure(prefs)
   audio.music(['soar', 'sunset', 'aurora'][id])
+  if (flight.bee) audio.prepareWords(flight.bee.level)
   const intro = briefing(game, id, prefs.mode, flight.laps)
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   if (flight !== current) return
@@ -405,6 +450,20 @@ function type(letter) {
   react()
   instruments.draw()
 }
+function help(action) {
+  if (!flight?.active || !flight.bee?.entry) return
+  idle = 0
+  if (action === 'listen') {
+    if (!prefs.sound) $('sound').click()
+    else {
+      audio.prepareWords(flight.bee.level)
+      audio.ctx?.resume().catch(() => {})
+      flight.replay()
+    }
+  } else if (flight.bee.hint(flight.offset)) audio.note(3)
+  react()
+  instruments.draw()
+}
 function use() {
   if (flight?.use()) {
     react()
@@ -423,6 +482,16 @@ function react() {
       case 'miss':
         audio.note(-1)
         break
+      case 'speak':
+        if (value === flight.bee.entry) audio.pronounce(flight.bee)
+        break
+      case 'spelled':
+        audio.endWord()
+        save()
+        break
+      case 'spellingStreak':
+        notice(value + ' clean spellings!', 1.15)
+        break
       case 'word':
         audio.play('pass')
         break
@@ -439,6 +508,7 @@ function react() {
         storeFinish()
         break
       case 'approach':
+        audio.endWord()
         audio.say('landing', true)
         break
       case 'touchdown':
@@ -519,17 +589,6 @@ function react() {
       case 'saved':
         notice('Back in the air!')
         break
-      case 'bank':
-        notice('Bank ' + value + '!')
-        break
-      case 'roll':
-        audio.play('spin')
-        notice('Double spin!')
-        break
-      case 'clone':
-        audio.play('clone')
-        notice('Wingmen ready!')
-        break
       case 'lap':
         audio.play('stars')
         if (flight.lap === flight.laps) audio.say('lastlap')
@@ -543,7 +602,11 @@ function react() {
 function cleanup() {
   cancelAnimationFrame(frame)
   panel.close()
-  panel.replaceChildren()
+  // Preserve the content while the native closing animation runs.
+  const oldPanel = panel.firstElementChild
+  setTimeout(() => {
+    if (!panel.open && panel.firstElementChild === oldPanel) panel.replaceChildren()
+  }, 175)
   load?.abort()
   world?.dispose()
   world = null
@@ -564,9 +627,9 @@ function pause() {
   audio.stop()
   panel.innerHTML = `<h2 id="heading">Race paused</h2><p>${routes[id].name} · Lap ${flight.lap} of ${flight.laps}</p>
  <img class="pilot" src="/static/sky/${pilot}-front.webp" alt="">
- <p>Type to keep your lift. Finish a glowing word before the timer runs out, then press Space or tap the item to use it.</p>
+ <p>${flight.bee ? 'Listen and spell the whole word. Replay the sound or use Hint for help.' : 'Type to keep your lift. Beat the timer to earn an item. Tap it or press Space to use it.'}</p>
  <button class="gold" id="resume">Resume</button><button class="blue" id="restart">Start over</button>
- <button class="plain" id="homeBtn">Choose a course</button>`
+ <button class="blue homeKey" id="homeBtn">${icon('home')} Home</button>`
   $('resume').onclick = resume
   $('restart').onclick = launch
   $('homeBtn').onclick = back
@@ -579,6 +642,7 @@ function resume() {
   flight.paused = false
   audio.configure(prefs)
   audio.music(['soar', 'sunset', 'aurora'][id])
+  if (flight.bee?.entry) audio.pronounce(flight.bee)
   document.activeElement?.blur()
 }
 function storeFinish() {
@@ -589,6 +653,29 @@ function storeFinish() {
   best[id] = raceRecord(old, score, flight.laps)
   save()
 }
+function reportCard(bee) {
+  const { completed, clean, mastered, review } = bee.report
+  const practice = [...review]
+  return (
+    '<section class="report"><h3>' +
+    icon('book') +
+    ' Spelling report</h3>' +
+    '<div class="score"><b>' +
+    completed +
+    '<small>Spelled</small></b><b>' +
+    clean +
+    '<small>No hints or errors</small></b><b>' +
+    mastered +
+    '<small>Newly mastered</small></b></div>' +
+    (practice.length
+      ? '<p>Practise again</p><div class="practiceList">' +
+        practice.map((word) => '<span>' + word + '</span>').join('') +
+        '</div>'
+      : '<p>All clear for this flight!</p>') +
+    '<small>Spell a word cleanly on two flights to master it.</small></section>'
+  )
+}
+
 function finish() {
   audio.stop()
   audio.play('win')
@@ -614,12 +701,13 @@ function finish() {
       <h2 id="heading">${title}</h2>
       <div class="finalScore">${score.score.toLocaleString('en')} pts</div>
       <div class="score"><b>${score.wpm}<small>WPM</small></b><b>${score.accuracy}%<small>Accuracy</small></b><b>${flight.bestStreak}<small>Best streak</small></b></div>
+      ${flight.bee ? reportCard(flight.bee) : ''}
       <p>${isBest ? 'New speed record! ' : ''}${routes[id].name}<br>${flight.laps}-lap best · ${personal.score} pts · ${personal.wpm} WPM · ${personal.accuracy}%</p>
       ${newPaint && id > 0 ? '<p>' + pilots[id === 1 ? 'pip' : 'luna'].name + ' joined your hangar!</p>' : ''}
       ${newPaint ? `<button id="wear" aria-pressed="false">Unlocked! Fly in ${paints[id + 1].name}</button>` : ''}
-      <button class="gold" id="next" autofocus>${id === 2 ? 'Choose a flight' : 'Next flight →'}</button>
+      <button class="gold" id="next" autofocus>${id === 2 ? icon('home') + ' Home' : 'Next flight →'}</button>
       <button class="blue" id="again">Fly again</button>
-      ${id === 2 ? '' : '<button class="plain" id="homeBtn">Choose a flight</button>'}`
+      ${id === 2 ? '' : '<button class="blue homeKey" id="homeBtn">' + icon('home') + ' Home</button>'}`
       if (newPaint)
         $('wear').onclick = () => {
           pilot = 'fox'
@@ -640,6 +728,7 @@ function finish() {
       $('again').onclick = launch
       if ($('homeBtn')) $('homeBtn').onclick = back
       panel.showModal()
+      panel.scrollTop = 0
       if (prefs.motion) [0, 2, 4].forEach((n, i) => audio.note(n, i * 0.16))
     },
     prefs.motion ? 650 : 300
@@ -650,6 +739,10 @@ $('sound').addEventListener('click', () => {
   if (!home.hidden) menuSound()
   else {
     audio.configure(prefs)
+    if (flight?.bee) {
+      audio.prepareWords(flight.bee.level)
+      if (flight.bee.entry) audio.pronounce(flight.bee)
+    }
     $('sound').blur()
   }
 })
@@ -680,6 +773,11 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !e.repeat) {
     e.preventDefault()
     pause()
+  }
+  if (flight.bee?.entry && !e.repeat && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault()
+    help(e.key === 'ArrowLeft' ? 'listen' : 'clue')
+    return
   }
   if (e.code === 'Space' && !e.repeat) {
     e.preventDefault()

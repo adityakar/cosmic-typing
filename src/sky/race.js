@@ -1,4 +1,5 @@
 export const IGNITION = 0.87
+import { SpellingBee } from './spelling.js'
 import { pilots } from './flight.js'
 
 export const LAP = 960
@@ -62,7 +63,6 @@ const sets = [
   'valley canyon flight orange breeze comet forest splash island rainbow feather'
 ].map((s) => s.split(' '))
 
-const code = ['if', 'then', 'left', 'else', 'right', 'repeat', 'spin', 'clone', 'forever', 'orbit']
 const step = 1 / 60
 const bound = (x, min, max) => Math.max(min, Math.min(x, max))
 const damp = (a, b, rate, step) => a + (b - a) * (1 - Math.exp(-rate * step))
@@ -104,12 +104,10 @@ export class Race {
   lane = 0
   pickups = 0
   bonusIndex = 0
-  codeIndex = 0
-  wingmen = false
-  orbit = false
+  listening = 0
   events = []
 
-  constructor(id, mode, pilot, recent, { laps = 2, cinematic = true } = {}) {
+  constructor(id, mode, pilot, recent, { laps = 2, cinematic = true, book } = {}) {
     this.laps = Number.isInteger(laps) && laps >= 1 && laps <= 5 ? laps : 2
     this.length = this.laps * LAP
     this.cinematic = cinematic
@@ -122,6 +120,7 @@ export class Race {
     this.lastCut = -40
     this.highlight = null
     this.id = id
+    if (id === 2) this.bee = new SpellingBee(mode, book)
     this.mode = mode
     this.pilot = pilot
     this.key = pilot
@@ -182,31 +181,48 @@ export class Race {
     this.events.push({ name, value })
   }
 
+  replay() {
+    if (this.active && this.bee?.entry) this.emit('speak', this.bee.entry)
+  }
+
   next() {
     this.offset = 0
     this.dirty = false
     this.hint = false
     this.duration = 0
     this.deadline = 0
-    this.command = null
+    this.listening = 0
     const interval = this.id === 2 ? 4 : 3
     if (!this.held && this.words % interval === interval - 1) {
       const i = this.bonusIndex++
-      const pair = offer(this.practice ? 0 : this.place, i)
+      const position = this.practice ? 0 : this.place
+      const premium =
+        position < 2
+          ? [
+              [guard, ['comets', 'comet']],
+              [flare, ['comets', 'comet']],
+              [zip, comet]
+            ]
+          : [
+              [zip, cyclone],
+              [gust, frost],
+              [flare, rocket]
+            ]
+      const pair = this.bee?.streak >= 3 ? premium[i % premium.length] : offer(position, i)
       this.options = pair.map(([word, item], j) => ({
         word,
         item,
         lane: pair.length === 1 ? 0 : j ? 1 : -1
       }))
-      this.duration = 1.3 + (((pair.at(-1)[0].length - 0.45) * 12) / this.pace) * (this.lap > 1 ? 0.89 : 1)
+      this.duration =
+        1.3 + (((pair.at(-1)[0].length - 0.45) * 12) / this.pace) * (this.lap > 1 ? 0.89 : 1)
       this.deadline = this.time + this.duration
       this.emit('offer', this.options.length)
-    } else if (this.id === 2) {
-      const index = this.codeIndex % code.length
-      const word = code[index]
-      if (index === 0) this.star = this.codeIndex % 20 ? 'right' : 'left'
-      this.command = { index, word, star: index < 5 ? this.star : null }
-      this.options = [{ word }]
+    } else if (this.bee) {
+      const entry = this.bee.next()
+      this.options = [{ word: entry.word }]
+      this.listening = entry.duration / 1000 + 0.16
+      this.emit('speak', entry)
     } else {
       const difficulty = Number(this.lap > 1) + Number(this.mode === 'ace') + this.id
       const bag = sets[Math.min(3, difficulty + Number(this.words % 5 === 3))]
@@ -240,6 +256,7 @@ export class Race {
     const selected = this.options.find((o) => o.word[this.offset] === key)
     if (!selected) {
       if (this.threat?.dodge) this.threat.dodge = 3
+      if (this.bee?.entry) this.bee.mistake()
       this.misses++
       this.streak = 0
       this.dirty = true
@@ -269,6 +286,16 @@ export class Race {
     this.emit('hit', this.offset)
     if (++this.offset < selected.word.length) return
     this.words++
+    if (this.bee?.entry) {
+      const clean = this.bee.complete(!this.dirty)
+      if (!clean) this.streak = 0
+      if (clean && this.bee.streak % 3 === 0) {
+        this.boost = Math.max(this.boost, 1.7)
+        this.emit('spellingStreak', this.bee.streak)
+      }
+      this.emit('spelled', selected.word)
+      if (!clean) this.dirty = true
+    }
     if (!this.dirty) this.streak++
     this.bestStreak = Math.max(this.streak, this.bestStreak)
     this.emit('word', this.streak)
@@ -280,20 +307,6 @@ export class Race {
       this.held = selected.item
       this.pickups++
       this.emit('earned', this.held)
-    }
-    if (this.command) {
-      const { word, index } = this.command
-      this.codeIndex++
-      if (word === 'clone') {
-        this.wingmen = true
-        this.emit('clone')
-      }
-      if (word === 'orbit') this.orbit = true
-      if (index === 4) {
-        this.lane = this.star === 'left' ? -1 : 1
-        this.emit('bank', this.star)
-      }
-      if (word === 'spin') this.emit('roll')
     }
     this.next()
   }
@@ -352,7 +365,8 @@ export class Race {
   }
 
   impact(target, kind, source = this.pilot) {
-    if (target.finished || target.done || target.immune > 0 || target.recovering || target.waiting) return
+    if (target.finished || target.done || target.immune > 0 || target.recovering || target.waiting)
+      return
     const data = { target: target.key, kind }
     if (kind === 'rocket' && target.flares > 0) {
       target.flares = 0
@@ -499,7 +513,9 @@ export class Race {
     this.cruise = damp(this.cruise, this.speed, 0.42, step)
     this.advanceShots(step)
     this.moveRivals(step)
-    if (this.highlight) this.lastHit += step
+    const hearing = this.listening > 0
+    this.listening = Math.max(0, this.listening - step)
+    if (this.highlight || hearing) this.lastHit += step
     const idle = this.time - this.lastHit
     if (this.recovering > 0) {
       this.recovering = Math.max(0, this.recovering - step)
@@ -510,7 +526,7 @@ export class Race {
     if (this.waiting) return
 
     const grace = classes[this.mode].idle
-    this.power *= Math.exp(-step / 2.65)
+    if (!hearing) this.power *= Math.exp(-step / 2.65)
     const thrust = Math.min(this.power, 1.1)
     const target =
       idle > grace || (this.practice && idle > 3)
@@ -522,13 +538,15 @@ export class Race {
       this.warning = true
       this.emit('warning')
     }
-    const wanted = this.highlight
-      ? Math.max(this.lift, 1)
-      : this.practice
-        ? 1
-        : idle > grace
-          ? -0.6
-          : 0.37 + 0.68 * thrust
+    const wanted =
+      this.highlight || hearing
+        ? Math.max(this.lift, 1)
+        : this.practice
+          ? 1
+          : idle > grace
+            ? -0.6
+            : 0.37 + 0.68 * thrust
+    if (hearing) this.vertical = Math.max(0, this.vertical)
     this.vertical += step * ((wanted - this.lift) * 4 - 3.4 * this.vertical)
     this.lift = Math.min(1.15, this.lift + this.vertical * step)
     if (this.lift < 0.025) {
@@ -563,8 +581,13 @@ export class Race {
       this.options = [{ word: 'land' }]
       this.offset = 0
       this.incoming = this.deadline = this.duration = this.shield = this.boost = this.flares = 0
-      this.held = this.command = null
-      this.hint = this.warning = this.wingmen = false
+      this.held = null
+      this.listening = 0
+      if (this.bee?.entry) {
+        if (this.bee.errors || this.bee.assisted) this.bee.review()
+        this.bee.entry = null
+      }
+      this.hint = this.warning = false
       this.emit('approach')
     }
     if (remaining === 0) {
@@ -611,7 +634,8 @@ export class Race {
       }
       const turn = Math.sin((r.distance / LAP) * 8 * Math.PI + i * 2)
       // Hold a pack on lap one. Release the pace assist before the last bends.
-      const goal = { rookie: 26, racer: 29, ace: 31 }[this.mode] + this.id * 0.45 + i * 0.85
+      const goal =
+        { rookie: 26, racer: 29, ace: 31 }[this.mode] + (this.bee ? -3 : this.id * 0.45) + i * 0.85
       const assist = bound((this.laps - 0.28 - r.distance / LAP) * 1.65, 0, 1)
       const gap = this.distance - r.distance
       const following = bound(this.cruise + 0.42 * (gap + (i ? 11 : 4)), goal - 8, goal + 9)

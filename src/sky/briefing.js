@@ -64,6 +64,7 @@ export function briefing(game, id, mode, laps) {
  <div class="departure">
    <strong>${classes[mode].name} · ${laps + (laps === 1 ? ' lap' : ' laps')}</strong>
    <h2>${routes[id].name}</h2>
+   ${id === 2 ? '<strong>Spelling Bee · Listen and type the whole word</strong>' : ''}
    <div class="runway"><i></i><b></b><b></b><b></b></div>
    <span>Preparing the airfield…</span>
  </div>`

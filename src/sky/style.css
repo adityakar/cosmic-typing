@@ -84,11 +84,6 @@ svg:not(.brand svg) {
   text-shadow: 0 2px 4px #002d79;
   letter-spacing: 0.01em;
 }
-.brand svg {
-  width: 1.8em;
-  height: auto;
-  filter: drop-shadow(0 2px 1px #03509b);
-}
 #tools {
   right: 2.8vw;
   gap: clamp(10px, 1.1vw, 24px);
@@ -197,13 +192,6 @@ h1 img {
 }
 #play svg {
   font-size: 0.75em;
-}
-.enter {
-  margin-top: 1.27dvh;
-  font:
-    900 calc(1.15 * var(--unit)) Nunito,
-    sans-serif;
-  text-shadow: 0 2px 3px #06266899;
 }
 kbd {
   font: inherit;
@@ -420,9 +408,6 @@ dialog a {
   #play {
     font-size: 3.8vw;
   }
-  .enter {
-    font-size: 1.6vw;
-  }
   .card {
     height: 16vh;
     font-size: 2.5vw;
@@ -452,10 +437,6 @@ dialog a {
     margin-top: 1.5dvh;
     width: 82%;
   }
-  .enter {
-    font-size: 1.9dvh;
-    margin-top: 0.8dvh;
-  }
   .card {
     font-size: 3.8vw;
     height: 17dvh;
@@ -474,11 +455,7 @@ dialog a {
     font-size: 1em;
   }
 }
-@media (pointer: coarse) {
-  .enter {
-    display: none;
-  }
-}
+
 
 @media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 3/2) {
   #home {
@@ -571,11 +548,6 @@ dialog .blue {
   border-radius: 2em;
   box-shadow: 0 4px 0 #082d74;
   padding: 0.3em;
-}
-.plain {
-  font-size: 18px;
-  margin-top: 1em;
-  text-decoration: underline;
 }
 .score {
   display: flex;
@@ -892,9 +864,6 @@ dialog .blue:after {
 dialog .blue {
   position: relative;
 }
-dialog .plain {
-  color: #1759a5;
-}
 .tabs {
   display: flex;
   gap: 3px;
@@ -974,9 +943,6 @@ dialog .plain {
   }
   dialog p {
     font-size: 14px;
-  }
-  dialog .plain {
-    font-size: 15px;
   }
   .pilot {
     max-height: 13dvh;
@@ -1059,18 +1025,13 @@ dialog .plain {
   --edge-right: env(safe-area-inset-right, 0px);
 }
 #tools,
-.brand,
-#hud,
-#points,
-#distance {
+.brand {
   margin-top: var(--edge-top);
 }
 #tools {
   margin-right: var(--edge-right);
 }
-.brand,
-#hud,
-#points {
+.brand {
   margin-left: var(--edge-left);
 }
 #deck {
@@ -1080,21 +1041,11 @@ dialog .plain {
   #tools {
     top: 1.6dvh;
   }
-  #distance {
-    left: 41%;
-    width: 23vw;
-  }
   .round {
     font-size: 17px;
   }
   .brand {
     font-size: 15px;
-  }
-  #points {
-    top: calc(1.6dvh + 46px);
-  }
-  #program {
-    top: max(20%, calc(var(--edge-top) + 106px));
   }
   #home {
     background-position:
@@ -1111,9 +1062,6 @@ dialog .plain {
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  #program {
-    top: 24%;
-  }
   #routes {
     bottom: max(5%, env(safe-area-inset-bottom));
   }

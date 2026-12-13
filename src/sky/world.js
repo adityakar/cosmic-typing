@@ -1,6 +1,6 @@
 import { LAP } from './race.js'
 import * as T from 'three/webgpu'
-import { gust, balloon, particles, star, trail, slipstream } from './effects.js'
+import { gust, balloon, particles, trail, slipstream } from './effects.js'
 import { aircraft, model, environment, viewport } from './graphics.js'
 import { powerEffects } from './power-effects.js'
 import { atmosphere, prepareClouds } from './atmosphere.js'
@@ -96,8 +96,6 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   const plane = player.obj
   const flyers = [plane, ...others.map((o) => o.obj)]
   scene.add(plane)
-  const twins = [plane.clone(), plane.clone()]
-  scene.add(...twins)
   const fx = powerEffects(scene, camera, race, plane, others, motion, sky.volume)
   const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[pilot]
   const trails = [-1, 1].map((side) => trail(scene, side, wings))
@@ -105,9 +103,8 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   const chart = race.practice ? null : routeMap(root, path, race)
   const wind = slipstream(camera)
   const spray = particles(camera)
-  const prize = star()
   const rescue = balloon()
-  scene.add(prize, rescue)
+  scene.add(rescue)
   others.forEach((r) => {
     scene.add(r.obj)
   })
@@ -123,7 +120,6 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   let time = 0,
     passing = -4,
     rollStart = -5,
-    rolls = 1,
     bank = 0,
     side = 0,
     miss = -2,
@@ -138,8 +134,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       passing = discharge = time
     }
     if (name === 'miss') miss = time
-    if (name === 'roll' || name === 'tumble' || name === 'chain') {
-      rolls = name === 'roll' ? 2 : 1
+    if (name === 'tumble' || name === 'chain') {
       rollStart = time
     }
     if (name === 'use' && value === 'comet') discharge = time
@@ -194,7 +189,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       height = T.MathUtils.lerp(altitude, base + 0.63, smooth((d - race.length + 64) / 66))
     priorHeight = height
     const takeoff = motion ? smooth((race.countdown - race.countLength + 1.8) / 1.8) : 0
-    const roll = motion ? tau * rolls * smooth((time - rollStart) / (0.65 * rolls + 0.44)) : 0
+    const roll = motion ? tau * smooth((time - rollStart) / 1.09) : 0
     const wobble = motion ? Math.sin((time - miss) * 23) * Math.max(0, 1 - (time - miss) * 3) : 0
     side = T.MathUtils.damp(side, race.lane * 3, 6, simDt)
     bank = T.MathUtils.damp(
@@ -228,21 +223,6 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     rescue.position.copy(plane.position)
     rescue.position.y += 3.6
     rescue.scale.setScalar(1.84)
-    prize.visible = !!race.command?.star
-    if (prize.visible) {
-      prize.position.copy(path.at(d + 9, race.star === 'left' ? -4 * scale : 4 * scale, height + 1))
-      prize.lookAt(camera.position)
-      if (motion) prize.rotateY(0.42 * Math.sin(time * 1.9))
-      prize.scale.setScalar(0.55)
-    }
-    twins.forEach((o, i) => {
-      o.visible = race.wingmen
-      const a = (motion && race.orbit ? time * 2 : 0) + i * Math.PI
-      const delta = motion ? Math.sin(a) : 0
-      o.position.copy(path.at(d + 1 + delta, side + Math.cos(a) * 3.7 * scale, height + delta * 1.3))
-      o.scale.setScalar(1.5 * scale)
-      o.quaternion.copy(plane.quaternion)
-    })
     others.forEach(({ obj, spin }, i) => {
       const r = race.rivals[i]
       const s = r.distance - (i ? 26 : 22) * (1 - smooth(r.distance / 35))

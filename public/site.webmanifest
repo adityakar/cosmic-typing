@@ -1,6 +1,6 @@
 {
-    "name": "Cosmic Typing",
-    "short_name": "Cosmic Typing",
+    "name": "Sky Sprint",
+    "short_name": "Sky Sprint",
     "icons": [
         {
             "src": "/android-chrome-192x192.png",
@@ -17,5 +17,5 @@
     "background_color": "#0755ba",
     "display": "fullscreen",
     "start_url": "/",
-    "description": "A typing adventure through three magical skies"
+    "description": "A typing and spelling adventure through three magical skies"
 }

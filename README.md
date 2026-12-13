@@ -1,6 +1,6 @@
-# Cosmic Typing · Sky Sprint
+# Sky Sprint · Krishvik.com
 
-A 3D air race controlled by typing. On a phone, slide the plane to the right to open the game. Desktop also accepts a click, Enter or Space. Choose sound and full screen before opening. The game remembers both choices.
+A 3D air race controlled by typing. On a phone, slide the glass arrow to the right to open the game. Desktop also accepts a click, Enter or Space. Choose sound and full screen before opening. The game remembers both choices.
 
 Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
 
@@ -33,13 +33,21 @@ Listen for the rocket warning. Use a shield, Comet or flares before the countdow
 | --- | --- | --- |
 | Breezy Isles | Coastal bridges, floating windmills and short words | Lagoon Blue paint |
 | Sunset Canyon | A winding river between red mesas and longer words | Pip, Blue Bolt and Sunbeam paint |
-| Aurora Peaks | Fly an air show with typed branches, repeat and forever | Luna, Moon Glider and Nebula Violet paint |
+| Aurora Peaks | Race a spelling bee with spoken words and partial clues | Luna, Moon Glider and Nebula Violet paint |
 
 Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts and Luna recovers faster from gusts.
 
 The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 
 Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses and runway prompts. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
+
+## Aurora Peaks Spelling Bee
+
+Select the third course. Listen to Niharika and type every letter, including the visible ones. Replay with ← or request a hint with →. Touch controls do the same. After two errors, Hint lights up. A replay does not reset the listening allowance. A written clue helps distinguish similar sounds and extra letters appear if audio is unavailable.
+
+There are 75 words per class. Practice shows about half of the letters, Rookie the first and last, Racer the first, and Ace starts with blanks. Only Practice highlights the next keyboard key on ordinary typing prompts. Spelling prompts never highlight a key. Item choices stay visible and do not count as spelling words.
+
+Check **Settings → Word book** for words to revisit. Spell a word cleanly on two separate flights to master it. Missed words return in later flights of the same class. Progress stays on this browser and origin. The four audio files are loaded one class at a time. Their millisecond offsets are in `src/sky/word-bank.js`.
 
 ## Development
 
@@ -58,6 +66,9 @@ playwright-cli -s=sky-test open http://localhost:5173/
 playwright-cli -s=sky-test run-code --filename=tests/welcome.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close
+playwright-cli -s=bee-test open http://localhost:5173/
+playwright-cli -s=bee-test run-code --filename=tests/bee.playwright.js
+playwright-cli -s=bee-test close
 ```
 
 - `npm run build` creates the Cloudflare Pages build in `dist/`.
