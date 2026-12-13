@@ -2,6 +2,10 @@ const notes = [523, 659, 784, 880, 1047, 1175, 1319, 1568]
 // Match the level of each score to the little propeller and typing tones.
 const tracks = { hangar: 0.24, soar: 0.35, sunset: 0.26, aurora: 0.23 }
 const levels = {
+  swell: 0.67,
+  crank: 1,
+  cough: 0.95,
+  rev: 0.55,
   start: 0.82,
   pass: 0.28,
   boost: 0.61,
@@ -81,7 +85,10 @@ export class AudioTrack {
     if (this.track !== name) this.stop()
     this.track = name
     this.play(name, true)
-    if (name !== 'hangar') this.play('motor', true)
+    if (name !== 'hangar' && this.enabled) {
+      for (const cue of ['crank', 'cough', 'rev', 'motor'])
+        this.clips[cue] ??= new Audio('/static/sky/' + cue + '.mp3')
+    }
   }
 
   pauseClips() {
@@ -109,7 +116,10 @@ export class AudioTrack {
     return clip
   }
 
-  engine(speed, warning, boost, slow) {
+  engine({ speed, warning, boost, highlight: slow, phase, ready, countdown }) {
+    const onGrid = phase === 'launch'
+    if (this.enabled && (!onGrid || ready) && (!this.clips.motor || this.clips.motor.paused))
+      this.play('motor', true)
     if (this.enabled && boost && (!this.clips.afterburn || this.clips.afterburn.paused))
       this.play('afterburn', true)
     if (!boost) this.clips.afterburn?.pause()
@@ -120,7 +130,13 @@ export class AudioTrack {
     const clip = this.clips.motor
     if (!clip || clip.paused) return
     clip.preservesPitch = false
-    const pitch = slow ? 0.52 : warning ? 0.61 : 0.76 + speed * 0.018
+    const pitch = onGrid
+      ? 0.83 + 0.28 * Math.max(0, 1 - countdown / 3)
+      : slow
+        ? 0.52
+        : warning
+          ? 0.61
+          : 0.76 + speed * 0.018
     if (Math.abs(clip.playbackRate - pitch) > 0.03) clip.playbackRate = pitch
   }
   note(step, delay = 0) {

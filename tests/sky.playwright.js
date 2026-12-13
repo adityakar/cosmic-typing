@@ -20,6 +20,12 @@ async (page) => {
     'Use a fresh browser profile for this test'
   )
   await page.reload()
+  await page.click('#welcomeFull')
+  await page.click('#welcomeSound')
+  await page.focus('#slide')
+  await press('Enter')
+  await page.waitForSelector('#welcome', { state: 'detached' })
+  check(await page.evaluate(() => document.activeElement.id === 'play'), 'Play should receive focus')
   await page.getByRole('button', { name: 'Hangar', exact: true }).waitFor()
   await page.click('#laps')
   await page.click('[data-laps="3"]')
@@ -29,6 +35,12 @@ async (page) => {
   await press('Enter')
   check((await page.locator('#mode').textContent()).includes('Racer'), 'class selection')
   await page.reload()
+  for (const choice of ['#welcomeSound', '#welcomeFull']) {
+    check((await page.getAttribute(choice, 'aria-pressed')) === 'false', 'opening preferences')
+  }
+  await page.click('#welcomeSound')
+  await page.click('#slide')
+  await page.waitForSelector('#welcome', { state: 'detached' })
   check((await page.locator('#mode').textContent()).includes('Racer'), 'class persistence')
   await page.click('#mode')
   await page.click('[data-mode=rookie]')
@@ -65,7 +77,10 @@ async (page) => {
   await page.waitForSelector('#scene canvas')
   await page.waitForSelector('#target')
   check(await page.locator('#start').isVisible(), 'word not visible during countdown')
+  check((await page.innerText('#engine')).includes('Type now'), 'missing immediate typing cue')
   await page.keyboard.type('launch', { delay: 110 })
+  check((await page.innerText('#engine')).includes('Engine ready'), 'missing readiness')
+  check((await page.innerText('#hint')) === 'Takeoff in', 'missing wait instruction')
   await page.waitForFunction(() => document.querySelector('#target')?.textContent === 'sun')
   await page.waitForFunction(
     () => document.querySelector('#announcer').textContent.includes('Type to launch'),
@@ -123,6 +138,8 @@ async (page) => {
     await press('Enter')
   }
   await page.reload()
+  await press('Enter')
+  await page.waitForSelector('#welcome', { state: 'detached' })
   await page.waitForSelector('#routes')
   check((await page.locator('#routes .lit').count()) >= 3, 'lost route awards')
   await page.click('#hangar')

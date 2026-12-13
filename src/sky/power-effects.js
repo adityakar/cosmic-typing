@@ -287,8 +287,10 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
   }))
   const byKey = (key) => units.find((u) => u.state.key === key)
   const v = new T.Vector3()
-  let now = 0
+  let now = 0,
+    crankAt = -5
   function react(name, data) {
+    if (name === 'starter' && data >= 4) crankAt = now
     if (name === 'flares') byKey(data).flare = now
     if (!['impact', 'absorb', 'decoy'].includes(name)) return
     const u = byKey(data.target)
@@ -410,8 +412,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
     const history = u.soot
     if (u.state.spin > 0) {
       engine.set(0.06, -0.055, 0.14).applyMatrix4(u.obj.matrixWorld)
-      if (!history.length || now - history[0].born > 0.021)
-        history.unshift({ p: engine.clone(), born: now })
+      if (!history.length || now - history[0].born > 0.021) history.unshift({ p: engine.clone(), born: now })
       const flicker = 0.52 + 0.48 * Math.sin(now * 63)
       illuminate(engine, 10 + flicker * 17, 0xff6109)
       puffs.add(engine, 1 + flicker * 0.75, 0xff7218, 0.8, 1)
@@ -471,13 +472,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
               Math.sin(a) * radius - life * life * 5,
               Math.sin(i) * radius * 0.7
             ).add(u.obj.position)
-            puffs.add(
-              v,
-              0.055 + (1 - life) * 0.145,
-              k ? 0xff7908 : 0xffee86,
-              (1 - life) * (1 - k * 0.14),
-              0
-            )
+            puffs.add(v, 0.055 + (1 - life) * 0.145, k ? 0xff7908 : 0xffee86, (1 - life) * (1 - k * 0.14), 0)
           }
         }
         puffs.add(u.obj.position, 4.3, 0xff8b14, clamp(1 - age * 4), 1)
@@ -502,13 +497,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
             v.set(dir * (1 + a * (4 + i * 0.91)), 0.3 + (2.9 - i * 2.6) * a - a * a, 1 + 1.8 * a)
               .applyQuaternion(camera.quaternion)
               .add(u.obj.position)
-            puffs.add(
-              v,
-              j ? 0.66 : 2.1,
-              j ? 0xff5c22 : 0xffec80,
-              (1 - t * t) * (1 - j * 0.08),
-              j > 5 ? 2 : 0
-            )
+            puffs.add(v, j ? 0.66 : 2.1, j ? 0xff5c22 : 0xffec80, (1 - t * t) * (1 - j * 0.08), j > 5 ? 2 : 0)
           }
         }
     }
@@ -534,6 +523,19 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
     draw(time) {
       now = time
       light.intensity = 0
+      if (motion && time - crankAt < 1) {
+        plane.updateMatrixWorld()
+        for (let i = 0; i < 24; i++) {
+          const age = time - crankAt - (i % 12) * 0.021
+          if (age < 0 || age > 0.75) continue
+          const side = i < 12 ? -1 : 1
+          v.set(0.28 - age * 0.85, 0.14 + age * 0.23, side * (0.14 + age * 0.6)).applyMatrix4(
+            plane.matrixWorld
+          )
+          v.y += Math.sin(i * 16) * age * 0.25
+          puffs.add(v, 0.25 + age * 1.55, 0xe0eaff, 0.54 * (1 - age / 0.75), 3)
+        }
+      }
       units.forEach((u) => {
         u.hatch.visible = false
       })

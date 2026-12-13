@@ -223,11 +223,14 @@ export class Race {
       const word = this.options[0].word
       this.hint = key !== word[this.offset]
       if (this.hint) {
+        this.dirty = true
         this.emit('miss')
         return
       }
       this.emit('hit', this.offset)
-      if (++this.offset === word.length) {
+      this.offset++
+      if (this.phase === 'launch' && [1, 4, 6].includes(this.offset)) this.emit('starter', this.offset)
+      if (this.offset === word.length) {
         this.ready = true
         if (this.phase === 'launch' && !this.countdown) this.takeoff()
         if (this.phase === 'landing') this.phase = 'rollout'
@@ -442,7 +445,13 @@ export class Race {
         if (this.countdown < 1e-8) {
           this.countdown = 0
           this.emit('go')
-          if (this.ready) this.takeoff()
+          if (this.ready) {
+            if (!this.dirty) {
+              this.boost = 1.2
+              this.emit('perfect')
+            }
+            this.takeoff()
+          }
         }
       } else if (this.phase === 'launch') {
         this.time += step

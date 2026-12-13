@@ -384,20 +384,80 @@
   top: 25%;
 }
 #scene.on-grid #instructions {
+  background: linear-gradient(170deg, #104c9ded, #041c4bf7);
+  border: 0.14em solid #c7f7ff;
+  border-radius: 1.4em;
+  padding: 0.5em 1em 0.66em;
+  box-shadow:
+    0 0.2em #081f48,
+    0 0.4em 0.7em #00184560;
+  gap: 0.2em 0.8em;
   grid-template-columns: auto auto;
   align-items: center;
 }
 #scene.on-grid #words {
-  grid-area: 1/2;
+  grid-area: 2/1;
+  justify-self: center;
 }
-#scene.on-grid #hint {
+#scene.on-grid:has(#start[hidden]) #words {
+  grid-column: 1/-1;
+}
+#scene.on-grid .ticket {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+#scene.on-grid .ticket i {
+  margin: 0 0.04em;
+  padding: 0 0.125em 0.04em;
+  border-radius: 0.22em;
+  background: #051f52;
+  border-bottom: 0.09em solid #2165a8;
+}
+#scene.on-grid .ticket .correct {
+  background: #096665;
+  border-color: #56efc4;
+}
+#scene.on-grid .ticket .current {
+  background: #ffd838;
+  color: #102654;
+  text-decoration: none;
+  text-shadow: none;
+}
+#scene.on-grid #engine {
+  grid-column: 1/-1;
+  font-size: clamp(14px, min(3.5cqh, 4.65vw), 34px);
+  color: #ffdf51;
+  text-shadow: 0 2px #03143a;
+}
+#scene.armed #instructions {
+  border-color: #5bffce;
+  background: linear-gradient(#045875ef, #032948f7);
+}
+#scene.armed #engine {
+  color: #74ffcc;
+  font-size: clamp(18px, min(4.5cqh, 6.3vw), 42px);
+}
+#scene.armed #hint {
+  grid-area: 2/1;
+  background: none;
+  padding: 0;
+  font-size: clamp(14px, min(3.6cqh, 5.2vw), 36px);
+}
+#scene.on-grid.armed #start {
+  border-color: #56ffb4;
+  background: linear-gradient(#09ab83, #027456);
+}
+#scene.on-grid:not(.armed) #hint {
   grid-column: 1/-1;
 }
 #scene.on-grid #start {
   position: static;
   translate: none;
-  grid-area: 1/1;
-  font-size: min(6cqh, 9vw);
+  grid-area: 2/2;
+  font-size: min(5.5cqh, 8vw);
   color: white;
   background: linear-gradient(#2265a8, #062355);
   border: 0.055em solid #ffc733;
@@ -413,6 +473,25 @@
 }
 @media (max-height: 520px) {
   #scene.on-grid #start {
-    font-size: 7cqh;
+    font-size: 6cqh;
   }
+  #scene.on-grid #instructions {
+    padding: 0.24em 0.66em 0.38em;
+    gap: 0.12em 0.52em;
+  }
+  #scene.on-grid #engine {
+    font-size: clamp(12px, 4.2cqh, 16px);
+  }
+  #scene.armed #engine {
+    font-size: clamp(14px, 5.1cqh, 20px);
+  }
+}
+@keyframes keyReady {
+  to {
+    box-shadow: 0 0 0.8em #ffdc35;
+    background: #fff19a;
+  }
+}
+body:not(.still) .on-grid + #deck button.mark {
+  animation: keyReady 0.65s ease-in-out alternate infinite;
 }

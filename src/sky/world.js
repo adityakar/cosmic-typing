@@ -11,18 +11,7 @@ const idForLand = (art) =>
 const tau = Math.PI * 2
 const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1)
 
-export async function createWorld(
-  root,
-  race,
-  art,
-  motion,
-  pilot,
-  paint,
-  quality,
-  signal,
-  onLost,
-  progress
-) {
+export async function createWorld(root, race, art, motion, pilot, paint, quality, signal, onLost, progress) {
   const total = 2 + idForLand(art).length + race.rivals.length
   let ready = 0
   const track = async (promise) => {
@@ -110,9 +99,7 @@ export async function createWorld(
   const twins = [plane.clone(), plane.clone()]
   scene.add(...twins)
   const fx = powerEffects(scene, camera, race, plane, others, motion, sky.volume)
-  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[
-    pilot
-  ]
+  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[pilot]
   const trails = [-1, 1].map((side) => trail(scene, side, wings))
   const wave = gust(scene)
   const chart = race.practice ? null : routeMap(root, path, race)
@@ -124,8 +111,7 @@ export async function createWorld(
   others.forEach((r) => {
     scene.add(r.obj)
   })
-  let runway = -25,
-    contactHeight = 0,
+  let contactHeight = 0,
     priorHeight = 0,
     rolled = false
   const groundHeight = -7
@@ -179,14 +165,13 @@ export async function createWorld(
       approaching = race.phase === 'approach',
       landing = race.phase === 'landing',
       rolling = race.phase === 'rollout'
-    const runwayTarget = starting
-      ? -25 + race.offset * 0.42
+    const runway = starting
+      ? -22.48
       : landing
         ? race.length + 16 * race.approachTime
         : rolling
           ? race.length + 16 * race.approachTime + 24 * race.rollout * (2 - race.rollout)
           : race.distance
-    runway = starting ? T.MathUtils.damp(runway, runwayTarget, 3, dt) : runwayTarget
     if (rolling && !rolled) {
       contactHeight = priorHeight
       rolled = true
@@ -229,7 +214,12 @@ export async function createWorld(
     if (nearStrip) plane.position.y = Math.max(plane.position.y, here.y + base)
     if (rolling && race.rollout >= 0.125 && motion)
       fx.contact(race.rollout, wheels[pilot].contact, here.y + groundHeight)
-    rotor += simDt * (race.waiting ? 0.1 : 0.5 + speed * 0.65)
+    const crank = starting ? [0, 0.045, 0.095, 0.14, 0.26, 0.36, 0.64][race.offset] : 0
+    if (motion && crank) {
+      plane.rotation.z += Math.sin(time * 68) * crank * 0.012
+      plane.position.y += Math.abs(Math.sin(time * 51)) * crank * 0.034
+    }
+    rotor += simDt * (starting ? crank : race.waiting ? 0.1 : 0.5 + speed * 0.65)
     player.spin?.(rotor)
     chart?.()
     wave(motion ? time - waveAt : 4, waveKind, d, path)
@@ -309,12 +299,7 @@ export async function createWorld(
       camera.position.copy(path.at(d - 9 * Math.cos(angle), 7 * Math.sin(angle), 3.6 + height * 0.9))
       target.lerp(plane.position, smooth(takeoff * 4))
     }
-    camera.fov = T.MathUtils.damp(
-      camera.fov,
-      (focus ? 47 : 57) + (motion ? speed * 4 + boost * 6 : 0),
-      4,
-      dt
-    )
+    camera.fov = T.MathUtils.damp(camera.fov, (focus ? 47 : 57) + (motion ? speed * 4 + boost * 6 : 0), 4, dt)
     camera.updateProjectionMatrix()
     camera.lookAt(target)
     if (motion) camera.rotateZ(bank * 0.24)

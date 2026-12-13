@@ -18,12 +18,31 @@
   <link rel="icon" href="/favicon-32x32.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/static/sky/sunrise.webp" as="image">
   <link rel="preload" href="/static/sky/cover.webp" as="image">
   <link rel="stylesheet" href="/static/flight/style.css">
   <script type="module" src="/static/flight/main.js"></script>
 </head>
 <body>
-  <main id="home">
+  <section id="welcome" aria-label="Welcome to Sky Sprint">
+    <img id="sunrise" src="/static/sky/sunrise.webp" fetchpriority="high" alt="">
+    <div class="morning"></div>
+    <div class="departureGate">
+      <img class="crest" src="/static/sky/logo.webp" alt="Sky Sprint">
+      <button id="slide" aria-label="Start Sky Sprint" aria-describedby="slideHelp">
+        <span class="streak"></span>
+        <span class="slideText">Slide to start</span>
+        <svg class="chevrons" viewBox="0 0 34 30" aria-hidden="true"><path d="m4 4 10 11L4 26m13-22 10 11-10 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="lens"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 17h6L16 3h5l-4 14h12l5-6h3l-2 9 2 9h-3l-5-6H17l4 14h-5L8 23H2Q-4 20 2 17Z" transform="translate(40 0) scale(-1 1)"/></svg></span>
+      </button>
+      <div id="slideHelp"><span>Click or press Enter</span><span>Slide the plane all the way</span></div>
+      <div class="switches">
+        <button id="welcomeSound" aria-pressed="true"><span></span>Sound<i></i></button>
+        <button id="welcomeFull" aria-pressed="true"><span></span>Full screen<i></i></button>
+      </div>
+    </div>
+  </section>
+  <main id="home" inert>
     <div class="brand">
       <svg width="44" height="40" viewBox="0 0 48 40" fill="none" aria-hidden="true">
         <circle cx="23" cy="21" r="14" fill="#ffc535" stroke="#fff" stroke-width="2.5"/>
@@ -40,7 +59,7 @@
     <nav id="routes" aria-label="Choose a flight"></nav>
   </main>
   <section id="game" hidden aria-label="Flight"></section>
-  <aside id="tools">
+  <aside id="tools" inert>
     <button id="hangar" aria-label="Hangar" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24"><path d="M10.5 3Q12-1 13.5 3L14 8l8 5v2.6l-8-2.5-.5 5.5 3 2.4v1.7L12 21.6l-4.5 1.1V21l3-2.4-.5-5.5-8 2.5V13l8-5Z" transform="rotate(36 12 12)"/></svg><span>Hangar</span>
     </button>

@@ -26,7 +26,8 @@ export function instruments(game, race, keys, pilot, send, use) {
    <div id="position"><strong></strong><span>LAP <b>1</b>/${race.laps}</span></div>
    <div id="course"><i></i>${[pilot, ...race.rivals.map((r) => r.key)].map((k) => '<b title="' + pilots[k].name + '"></b>').join('')}</div>
    <section id="instructions">
-     <div id="start" role="status">Warming up…</div>
+     <div id="start" role="timer"></div>
+     <div id="engine" role="status"></div>
      <div id="context"></div>
      <div id="words" aria-live="polite"></div>
      <div id="timer"><i></i></div>
@@ -106,17 +107,24 @@ export function instruments(game, race, keys, pilot, send, use) {
           : race.words === 0
             ? 'Type to fly'
             : ''
-    if (!hint && race.phase !== 'race')
-      $('hint').textContent =
-        race.phase === 'launch'
-          ? race.ready
-            ? 'Ready for green!'
-            : race.countdown > 0
-              ? 'Type before GO!'
-              : 'Type to catch up!'
-          : race.ready
-            ? 'Cleared to land!'
-            : 'Type to land'
+    const grid = race.phase === 'launch'
+    const ready = grid && race.ready
+    $('scene').classList.toggle('armed', ready)
+    $('engine').hidden = !grid
+    $('words').hidden = ready
+    if (grid) {
+      update(
+        $('engine'),
+        ready
+          ? '✓ Engine ready!'
+          : race.countdown
+            ? 'Type now to start your engine!'
+            : 'Finish typing to take off!'
+      )
+      if (!hint) $('hint').textContent = ready ? 'Takeoff in' : ''
+    } else if (!hint && race.phase !== 'race') {
+      $('hint').textContent = race.ready ? 'Cleared to land!' : 'Type to land'
+    }
     $('context').textContent = command
       ? [
           'If the star is left, then left, else right',
@@ -173,7 +181,12 @@ export function instruments(game, race, keys, pilot, send, use) {
     $('scene').classList.toggle('on-ground', r.phase === 'rollout')
     $('scene').classList.toggle('on-grid', r.phase === 'launch')
     $('start').hidden = r.countdown <= 0
-    update($('start'), Math.ceil(r.countdown))
+    const seconds = Math.ceil(r.countdown)
+    update($('start'), seconds)
+    if (seconds) {
+      const label = 'Takeoff in ' + seconds + (seconds === 1 ? ' second' : ' seconds')
+      if ($('start').ariaLabel !== label) $('start').ariaLabel = label
+    }
     $('instructions').hidden = r.done || r.phase === 'rollout'
     $('scene').classList.toggle('highlight', !!r.highlight)
     update(rank, r.practice ? 'Solo' : names[r.place - 1])
@@ -185,8 +198,7 @@ export function instruments(game, race, keys, pilot, send, use) {
       (dot, i) => (dot.style.left = ((i ? r.rivals[i - 1].distance : r.distance) * 100) / r.length + '%')
     )
     $('course').firstElementChild.style.width = (r.distance * 100) / r.length + '%'
-    if (r.duration)
-      $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
+    if (r.duration) $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
     const incoming = r.threat
     const counter =
       incoming && r.shield > incoming.left

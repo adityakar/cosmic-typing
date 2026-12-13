@@ -3,6 +3,8 @@ import '@fontsource/nunito/latin-900.css'
 import './style.css'
 import './race.css'
 import './briefing.css'
+import './welcome.css'
+import { welcome } from './welcome.js'
 import { classPicker, briefing } from './briefing.js'
 import { Race, items, classes } from './race.js'
 import { instruments as makeHud } from './instruments.js'
@@ -32,6 +34,7 @@ let prefs = {
   cinematic: true,
   quality: 'auto',
   sound: true,
+  fullscreen: true,
   voice: true,
   music: 0.8,
   effects: 0.9,
@@ -165,7 +168,7 @@ function settings() {
     <p>Type the words to fly. Each letter adds thrust. Slow down for too long and a rescue balloon will take you back to a checkpoint.</p>
     <p>Beat the timer to pocket an item. Choose the first letter of either word at a fork. Longer words earn stronger powers. Press Space or tap the item to use it.</p>
     <p>Protect your lead with a shield or flares. A Star Rocket chases the pilot ahead. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
-    <p>Choose 1–5 laps. Type launch to start and land after the finish. A shield stops one hit. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
+    <p>Choose 1–5 laps. Type launch during the countdown. Get it right before GO without a mistake for a Perfect Launch boost! Type land on approach. A shield stops one hit. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
     <p>Use ← → to pick a course and Esc to pause.</p>
     </div>
     <div id="mix">
@@ -226,7 +229,10 @@ $('sound').onclick = () => {
   controls()
 }
 window.addEventListener('keydown', (e) => {
-  if (panel.open || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+  if (panel.open || e.ctrlKey || e.altKey || e.metaKey) return
+  // Play receives focus after the reveal. Don't let a held start key activate it.
+  if (e.repeat && !home.hidden && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+  if (home.inert || e.repeat) return
   if (home.hidden || e.target.closest('select') || (e.key === 'Enter' && e.target.closest('#mode,#laps')))
     return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -284,6 +290,12 @@ classPicker($('mode'), panel, prefs, () => {
 menu()
 
 const audio = new AudioTrack()
+welcome(prefs, save, () => {
+  controls()
+  audio.configure(prefs)
+  audio.music('hangar')
+  audio.play('swell')
+})
 function menuSound() {
   audio.configure(prefs)
   audio.music('hangar')
@@ -291,7 +303,7 @@ function menuSound() {
 }
 $('routes').addEventListener('click', menuSound)
 window.addEventListener('keydown', (e) => {
-  if (!home.hidden && !panel.open && ['ArrowLeft', 'ArrowRight'].includes(e.key)) menuSound()
+  if (!home.inert && !home.hidden && !panel.open && ['ArrowLeft', 'ArrowRight'].includes(e.key)) menuSound()
 })
 let flight, world, instruments, frame, load
 let previousTick = 0,
@@ -376,7 +388,7 @@ function tick(now) {
     react()
     instruments.draw()
     world?.draw(dt)
-    audio.engine(flight.speed, flight.warning, flight.boost > 0, !!flight.highlight)
+    audio.engine(flight)
     if (flight.done) {
       finish()
       return
@@ -414,6 +426,12 @@ function react() {
       case 'word':
         audio.play('pass')
         break
+      case 'starter':
+        audio.play({ 1: 'crank', 4: 'cough', 6: 'rev' }[value])
+        break
+      case 'perfect':
+        notice('Perfect Launch!', 1.3)
+        break
       case 'takeoff':
         audio.play('lift')
         break
@@ -433,7 +451,7 @@ function react() {
         if (value.source === pilot || value.target === pilot) audio.play('ignition')
         break
       case 'go':
-        notice(flight.phase === 'launch' ? 'Go! Finish launch!' : 'Go!', 0.65)
+        if (flight.phase !== 'launch') notice('GO!', 0.65)
         break
       case 'offer':
         if (value === 2 && flight.bonusIndex === 1) audio.say('fork')

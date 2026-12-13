@@ -1,6 +1,8 @@
 # Cosmic Typing · Sky Sprint
 
-A 3D air race controlled by typing. Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. A completed word means you take off on green. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
+A 3D air race controlled by typing. On a phone, slide the plane to the right to open the game. Desktop also accepts a click, Enter or Space. Choose sound and full screen before opening. The game remembers both choices.
+
+Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
 
 ## The race
 
@@ -49,10 +51,11 @@ npm test
 npm run dev
 ```
 
-Run the browser check in a new Playwright CLI session, using the URL printed by Vite. The check drives two laps on each course in real time and takes several minutes.
+Run the browser check in a new Playwright CLI session, using the URL printed by Vite. The welcome check uses Chrome touch emulation for swipe, cancellation, reduced motion and fullscreen denial. The race check drives two laps on each course in real time and takes several minutes.
 
 ```sh
 playwright-cli -s=sky-test open http://localhost:5173/
+playwright-cli -s=sky-test run-code --filename=tests/welcome.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close
 ```
