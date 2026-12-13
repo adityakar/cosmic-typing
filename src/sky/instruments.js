@@ -23,9 +23,10 @@ export function instruments(game, race, keys, pilot, send, use) {
   game.innerHTML = `
  <div id="scene">
    <div id="standby"><img alt="" src="/static/sky/${pilot}-front.webp"></div>
-   <div id="position"><strong></strong><span>LAP <b>1</b>/2</span></div>
+   <div id="position"><strong></strong><span>LAP <b>1</b>/${race.laps}</span></div>
    <div id="course"><i></i>${[pilot, ...race.rivals.map((r) => r.key)].map((k) => '<b title="' + pilots[k].name + '"></b>').join('')}</div>
    <section id="instructions">
+     <div id="start" role="status">Warming up…</div>
      <div id="context"></div>
      <div id="words" aria-live="polite"></div>
      <div id="timer"><i></i></div>
@@ -35,7 +36,7 @@ export function instruments(game, race, keys, pilot, send, use) {
    <div id="dial"><span><b>0</b> km/h</span><small>LIFT</small><i></i></div>
    <div id="chain"></div>
    <button id="item" aria-live="polite" disabled></button>
-   <div id="start" role="status">Warming up…</div>
+
  </div>
  <div id="deck" ${keys ? '' : 'hidden'}>${rows.map((row) => '<div>' + [...row].map((k) => '<button data-key="' + k + '">' + k + '</button>').join('') + '</div>').join('')}</div>`
   const tap = (e) => {
@@ -67,6 +68,9 @@ export function instruments(game, race, keys, pilot, send, use) {
     const { offset, hint, options, held, timed, remaining, command, streak } = race
     const available = timed && remaining > 0
     const key = [
+      race.phase,
+      race.ready,
+      !!race.countdown,
       race.words,
       offset,
       hint,
@@ -102,6 +106,17 @@ export function instruments(game, race, keys, pilot, send, use) {
           : race.words === 0
             ? 'Type to fly'
             : ''
+    if (!hint && race.phase !== 'race')
+      $('hint').textContent =
+        race.phase === 'launch'
+          ? race.ready
+            ? 'Ready for green!'
+            : race.countdown > 0
+              ? 'Type before GO!'
+              : 'Type to catch up!'
+          : race.ready
+            ? 'Cleared to land!'
+            : 'Type to land'
     $('context').textContent = command
       ? [
           'If the star is left, then left, else right',
@@ -148,21 +163,28 @@ export function instruments(game, race, keys, pilot, send, use) {
         )
       )
   }
+  function update(el, value) {
+    const next = String(value)
+    if (el.textContent !== next) el.textContent = next
+  }
   function draw() {
     sync()
     const r = race
+    $('scene').classList.toggle('on-ground', r.phase === 'rollout')
+    $('scene').classList.toggle('on-grid', r.phase === 'launch')
     $('start').hidden = r.countdown <= 0
-    $('start').textContent = Math.ceil(r.countdown)
-    $('instructions').hidden = r.done || r.countdown > 0
-    rank.textContent = r.practice ? 'Solo' : names[r.place - 1]
-    lap.textContent = r.lap
-    speed.textContent = Math.round(r.speed * 3.6)
+    update($('start'), Math.ceil(r.countdown))
+    $('instructions').hidden = r.done || r.phase === 'rollout'
+    $('scene').classList.toggle('highlight', !!r.highlight)
+    update(rank, r.practice ? 'Solo' : names[r.place - 1])
+    update(lap, r.lap)
+    update(speed, Math.round(r.speed * 3.6))
     lift.style.transform = 'scaleX(' + Math.min(1, r.lift) + ')'
     $('dial').classList.toggle('danger', r.warning)
     markers.forEach(
-      (dot, i) => (dot.style.left = ((i ? r.rivals[i - 1].distance : r.distance) * 50) / LAP + '%')
+      (dot, i) => (dot.style.left = ((i ? r.rivals[i - 1].distance : r.distance) * 100) / r.length + '%')
     )
-    $('course').firstElementChild.style.width = (r.distance * 50) / LAP + '%'
+    $('course').firstElementChild.style.width = (r.distance * 100) / r.length + '%'
     if (r.duration)
       $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
     const incoming = r.threat
@@ -178,21 +200,28 @@ export function instruments(game, race, keys, pilot, send, use) {
             : incoming?.dodge
               ? 'Type ' + incoming.dodge + ' clean'
               : 'Brace!'
-    const text = r.done
-      ? 'Finish!'
-      : r.recovering
-        ? 'Rescue balloon!'
-        : r.waiting
-          ? 'Type to launch'
-          : incoming
-            ? 'Rocket! ' + Math.ceil(incoming.left) + ' · ' + counter
-            : r.warning
-              ? 'Losing lift • Type!'
-              : r.incoming
-                ? 'Incoming gust!'
-                : r.time < until
-                  ? message
-                  : ''
+    const text =
+      r.phase === 'rollout'
+        ? r.rollout >= 0.125
+          ? 'Touchdown!'
+          : ''
+        : r.phase === 'landing'
+          ? ''
+          : r.done
+            ? 'Finish!'
+            : r.recovering
+              ? 'Rescue balloon!'
+              : r.waiting
+                ? 'Type to launch'
+                : incoming
+                  ? 'Rocket! ' + Math.ceil(incoming.left) + ' · ' + counter
+                  : r.warning
+                    ? 'Losing lift • Type!'
+                    : r.incoming
+                      ? 'Incoming gust!'
+                      : r.time < until
+                        ? message
+                        : ''
     $('announcer').classList.toggle('alert', !!incoming)
     if ($('announcer').textContent !== text) $('announcer').textContent = text
   }

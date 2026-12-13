@@ -1,4 +1,5 @@
-import * as T from 'three'
+import { Fn, uniform, uv, positionGeometry, vec3, vec4, mix } from 'three/tsl'
+import * as T from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 import { LAP } from './race.js'
@@ -58,9 +59,32 @@ export function coursePath(id) {
   )
   path.arcLengthDivisions = 1500
   const phase = (d) => (((d % LAP) + LAP) % LAP) / LAP
-  const tangent = (d) => path.getTangentAt(phase(d))
+  const origin = path.getPointAt(0)
+  const heading = path.getTangentAt(0).setY(0).normalize()
+  // Keep the straight runway level across the lap seam. Ease down to the water
+  // well away from the bridges, then pull up before the next island.
+  const point = (d) => {
+    const t = phase(d)
+    const s = (t > 0.5 ? t - 1 : t) * LAP
+    const p = path.getPointAt(t)
+    const blend = T.MathUtils.smoothstep(Math.abs(s), 51, 108)
+    if (blend < 1) p.lerp(origin.clone().addScaledVector(heading, s), 1 - blend)
+    const coast = 1 - T.MathUtils.smoothstep(Math.abs(t * LAP - 394), 24, 106)
+    p.y = T.MathUtils.lerp(p.y, 1.85, coast)
+    return p
+  }
+  const points = Array.from({ length: LAP }, (_, i) => point(i))
+  function center(d) {
+    const i = Math.floor(d)
+    const a = ((i % LAP) + LAP) % LAP
+    return points[a].clone().lerp(points[(a + 1) % LAP], d - i)
+  }
+  const tangent = (d) =>
+    center(d + 1)
+      .sub(center(d - 1))
+      .normalize()
   const at = (d, x = 0, h = 0) => {
-    const p = path.getPointAt(phase(d))
+    const p = center(d)
     if (x) p.addScaledVector(tangent(d).cross(up).normalize(), x)
     p.y += h
     return p
@@ -127,11 +151,13 @@ function mountainRange(id, rand) {
     const a = (i * tau) / steps
     const top =
       44 + ridge(a, 6) * 38 + ridge(a, 13) * 27 + ridge(a, 38) * 16 + ridge(a, 95) * 7 + (id === 2 ? 47 : 0)
+    const edge = ridge(a, 32) * 15
+    const roughness = ridge(a, 80) * 3
+    const tint = 0.7 + 0.5 * ridge(a, 33) + 0.12 * ridge(a, 155)
     for (let j = 0; j <= layers; j++) {
       const u = j / layers
-      const radius =
-        240 + u * 88 + ridge(a, 32) * 15 + noise.noise(Math.cos(a) * 48, Math.sin(a) * 48, u * 6) * 9
-      pos.push(Math.cos(a) * radius, u * top - 4 + ridge(a, 80) * 3, Math.sin(a) * radius)
+      const radius = 240 + u * 88 + edge + noise.noise(Math.cos(a) * 48, Math.sin(a) * 48, u * 6) * 9
+      pos.push(Math.cos(a) * radius, u * top - 4 + roughness, Math.sin(a) * radius)
       color.set(
         id === 1
           ? j % 3
@@ -143,7 +169,7 @@ function mountainRange(id, rand) {
               ? 0x3d867b
               : 0x435b91
       )
-      color.multiplyScalar(0.7 + 0.5 * ridge(a, 33) + 0.12 * ridge(a, 155))
+      color.multiplyScalar(tint)
       colors.push(...color.toArray())
       if (j < layers) {
         const v = i * (layers + 1) + j,
@@ -202,29 +228,33 @@ export function buildCourse(scene, track, id, land, scenery) {
   }
   // Place landmarks and waterfalls in fixed locations that can be revisited.
   const falls = []
-  const torrent = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { now: { value: 0 } },
-    vertexShader: `
-     varying vec2 tex;
-     uniform float now;
-     void main(){
-       tex=uv;
-       vec3 p=position;
-       p.xz*=1.+.09*sin(uv.x*44.+uv.y*5.+now*3.)+.12*sin(uv.y*17.+now*9.);
-       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-     }`,
-    fragmentShader: `
-     varying vec2 tex;
-     uniform float now;
-     void main(){
-       float lines=sin(tex.s*112.+tex.t*2.)*sin(tex.s*43.+tex.t*6.+now*5.);
-       float ripples=sin(tex.s*81.+tex.t*22.+now*14.);
-       float spray=abs(lines)+.2*ripples+pow(1.-tex.t,3.);
-       gl_FragColor=vec4(mix(vec3(.19,.73,.93),vec3(1.),smoothstep(.05,.96,spray)),.57+.37*abs(lines));
-     }`
-  })
+
+  const torrent = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+  const flow = uniform(0)
+  torrent.positionNode = Fn(() => {
+    const { x, y } = uv()
+    const r = x
+      .mul(44)
+      .add(y.mul(5))
+      .add(flow.mul(3))
+      .sin()
+      .mul(0.09)
+      .add(y.mul(17).add(flow.mul(9)).sin().mul(0.12))
+      .add(1)
+    return positionGeometry.mul(vec3(r, 1, r))
+  })()
+  torrent.outputNode = Fn(() => {
+    const { x, y } = uv()
+    const lines = x
+      .mul(112)
+      .add(y.mul(2))
+      .sin()
+      .mul(x.mul(43).add(y.mul(6)).add(flow.mul(5)).sin())
+      .abs()
+    const ripple = x.mul(81).add(y.mul(22)).add(flow.mul(14)).sin()
+    const a = lines.add(ripple.mul(0.2)).add(y.oneMinus().pow(3))
+    return vec4(mix(vec3(0.06, 0.57, 0.88), vec3(1), a.smoothstep(0.05, 0.96)), lines.mul(0.37).add(0.57))
+  })()
   for (let i = 0; i < 10; i++) {
     const d = 26 + i * 96,
       side = i % 2 === 0 ? 1 : -1
@@ -285,7 +315,7 @@ export function buildCourse(scene, track, id, land, scenery) {
     const ring = arch.clone()
     ring.position.copy(at(d))
     ring.lookAt(at(d + 1))
-    ring.scale.setScalar(i % 6 === 0 ? 10.5 : 8.4)
+    ring.scale.setScalar(i === 0 ? 12 : i % 6 === 0 ? 10.5 : 8.4)
     rings.push(ring)
     scene.add(ring)
     for (const side of [-1, 1]) {
@@ -305,6 +335,22 @@ export function buildCourse(scene, track, id, land, scenery) {
   for (let j = -10; j <= 10; j++)
     for (let y = 0; y < 3; y++)
       box.add(at(0, j, 10 + y), 1, 0.99, 0.8, (j + y) % 2 ? 0xffffff : 0x142348, turn)
+  // Raised island airstrip, lights, threshold stripes and safety chevrons.
+  const deck = (d, x, h, w, y, l, c) => box.add(at(d, x, h - 7), w, y, l, c, turn)
+  deck(7, 0, -1, 22, 1.9, 88, 0x344064)
+  deck(7, 0, -0.06, 20, 0.12, 88, 0x394561)
+  for (let d = -29; d < 49; d += 5) deck(d, 0, 0.015, 0.23, 0.03, 2.7, 0xf9fbff)
+  for (const side of [-1, 1]) {
+    deck(7, side * 8, 0.015, 0.17, 0.03, 86, 0xffffff)
+    deck(7, side * 9.1, 0.015, 0.18, 0.04, 87, 0xffbf1f)
+    for (let n = 1; n <= 6; n++)
+      for (const end of [-31, 45]) deck(end, n * side, 0.02, 0.57, 0.04, 5, 0xf5f7ff)
+    for (let d = -34; d <= 50; d += 4) {
+      deck(d, side * 10, 0.04, 0.6, 0.22, 0.92, d < 0 ? 0xffb21e : 0x30dfff)
+      deck(d, side * 10, -1, 0.85, 1.9, 0.95, 0x102450)
+    }
+    for (let d = -28; d <= 50; d += 18) deck(d, side * 8, -origin.y * 0.5, 2.2, origin.y, 3.5, 0x414e67)
+  }
   const airships = []
   const hotAir = new T.Group()
   batch(hotAir, balloon())
@@ -326,7 +372,7 @@ export function buildCourse(scene, track, id, land, scenery) {
     airships.forEach(([o, y], i) => {
       o.position.y = y + Math.sin(t * 0.56 + i) * 2
     })
-    torrent.uniforms.now.value = t
+    flow.value = t
     falls.forEach((o, i) => {
       o.scale.x = 1 + Math.sin(t * 4 + i) * 0.09
     })
@@ -358,9 +404,10 @@ export function routeMap(root, path, race) {
       )
       .join('')
   root.append(svg)
+  const showMap = matchMedia('(min-width:711px) and (min-height:531px)')
   const markers = svg.querySelectorAll('circle')
   return () => {
-    if (!svg.clientWidth) return
+    if (!showMap.matches) return
     ;[...race.rivals, race].forEach((r, i) => {
       const p = path.at(r.distance)
       markers[i].setAttribute('cx', p.x)

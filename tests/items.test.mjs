@@ -4,7 +4,8 @@ import { Race, LAP, items, offer } from '../src/sky/race.js'
 
 function start(mode = 'rookie') {
   const r = new Race(0, mode, 'fox')
-  r.advance(3)
+  r.advance(r.countdown)
+  if (r.phase === 'launch') for (const key of 'launch') r.type(key)
   return r
 }
 test('trailing racers get more attacks, leaders get more defenses, and every fork has distinct initials', () => {
@@ -119,6 +120,7 @@ test('a trailing AI can launch and leading AI can save a counter', () => {
   a.distance = 60
   b.distance = 30
   a.move = 1
+  a.reaction = b.reaction = 0
   a.nextMove = b.nextMove = 0
   r.advance(0.05)
   assert.equal(r.threat.source, b.key)

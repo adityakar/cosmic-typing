@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { preparePlane } from './airframe.js'
@@ -26,8 +26,8 @@ export async function loadAsset(request) {
     return request()
   }
 }
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 export async function model(name) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const bytes = await loadAsset(async () => {
     const response = await fetch('/static/sky/' + name + '.glb')
     if (!response.ok) throw new Error('Could not load ' + name + ' (' + response.status + ')')
@@ -52,7 +52,7 @@ export async function aircraft(key, paint = 0) {
 
 // Reflect the actual light and geometry surrounding the start line or hangar.
 export function environment(renderer, scene, position, quality) {
-  const target = new T.WebGLCubeRenderTarget(quality > 1 ? 256 : 128, {
+  const target = new T.CubeRenderTarget(quality > 1 ? 256 : 128, {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter
   })
@@ -63,21 +63,40 @@ export function environment(renderer, scene, position, quality) {
   return target
 }
 
-export function viewport(root, scene, camera, setting, onLost) {
+// Auto can turn off the full screen passes for the rest of this race without
+// sacrificing shadows or the planar mirror. Raise detail only after 4 good windows.
+export function adjustQuality(state, fps) {
+  state.good = fps > 57 ? state.good + 1 : 0
+  if (fps < 42) {
+    if (state.post) state.post = false
+    else state.quality = Math.max(0, state.quality - 1)
+  }
+  if (state.good >= 4 && state.quality < 2) {
+    state.quality++
+    state.good = 0
+  }
+}
+
+export async function viewport(root, scene, camera, setting, onLost) {
   const auto = setting === 'auto'
   let quality = auto ? 1 : ['low', 'high', 'ultra'].indexOf(setting)
   if (quality < 0) quality = 1
-  const renderer = new T.WebGLRenderer({
+  const renderer = new T.WebGPURenderer({
+    forceWebGL: new URLSearchParams(location.search).has('webgl'),
     antialias: quality !== 0,
     alpha: false,
     powerPreference: 'high-performance'
   })
+  await renderer.init()
   const canvas = renderer.domElement
+  canvas.dataset.renderer = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
+  renderer.onDeviceLost = () => onLost()
   canvas.setAttribute('aria-hidden', 'true')
   canvas.addEventListener('webglcontextlost', onLost, { once: true })
   let sampleTime = 0,
     frames = 0,
-    good = 0
+    repaint
+  const state = { quality, post: false, good: 0 }
   const resize = () => {
     const w = root.clientWidth,
       h = root.clientHeight
@@ -88,7 +107,7 @@ export function viewport(root, scene, camera, setting, onLost) {
     renderer.setDrawingBufferSize(w, h, ratio)
     renderer.shadowMap.enabled = quality > 0
     renderer.shadowMap.type = T.PCFShadowMap
-    renderer.render(scene, camera)
+    if (canvas.isConnected) repaint?.()
   }
   function measure(dt) {
     if (!auto || dt <= 0) return
@@ -97,12 +116,8 @@ export function viewport(root, scene, camera, setting, onLost) {
     if (sampleTime < 2.4) return
     const fps = frames / sampleTime
     const before = quality
-    good = fps > 57 ? good + 1 : 0
-    if (fps < 42 && quality > 0) quality--
-    if (good >= 4 && quality < 2) {
-      quality++
-      good = 0
-    }
+    adjustQuality(state, fps)
+    quality = state.quality
     if (quality !== before) resize()
     frames = sampleTime = 0
   }
@@ -112,6 +127,10 @@ export function viewport(root, scene, camera, setting, onLost) {
   root.prepend(canvas)
   return {
     renderer,
+    state,
+    onResize(fn) {
+      repaint = fn
+    },
     get quality() {
       return quality
     },
@@ -122,7 +141,7 @@ export function viewport(root, scene, camera, setting, onLost) {
       canvas.remove()
       release(scene)
       renderer.dispose()
-      renderer.forceContextLoss()
+      renderer.onDeviceLost = () => {}
     }
   }
 }

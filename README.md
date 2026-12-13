@@ -1,13 +1,13 @@
 # Cosmic Typing · Sky Sprint
 
-A 3D air race controlled by typing. Choose a course with the arrow keys, choose a class, and press Enter to fly. After the countdown, type the word on screen. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
+A 3D air race controlled by typing. Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. A completed word means you take off on green. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
 
 ## The race
 
 - Each correct letter builds thrust. Keep typing to hold altitude. Five clean words trigger overdrive. Listen for a sputtering engine and type to pull up before you stall.
 - If the plane falls, a balloon returns you to the last checkpoint. The other pilots keep racing. Correct letters still count during the rescue.
 - Finish a glowing word before its timer expires to earn a pickup. At a fork, the first letter selects the word. Both words have the same deadline. If you miss it, finish typing to fly on.
-- The first lap helps keep the pack together. The assistance fades on the second lap. Finish first, second or third to earn three, two or one stars.
+- Pace assistance helps keep the pack together and fades on the final lap. Finish first, second or third to earn three, two or one stars.
 - Practice removes opponents and stalls. Rookie, Racer and Ace increase the pace and shorten the grace period. The game adjusts each class within a limited range using the previous run on the course.
 
 | Pickup | Effect |
@@ -37,7 +37,7 @@ Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model
 
 The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 
-Scores and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
+Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses and runway prompts. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
 
 ## Development
 
@@ -60,5 +60,5 @@ playwright-cli -s=sky-test close
 - `npm run build` creates the Cloudflare Pages build in `dist/`.
 - `npm run build:aws` also creates the static build in `dist-aws/`.
 - `src/sky/race.js` is the fixed-step simulation and `src/sky/instruments.js` handles the race HUD.
-- `src/sky/world.js` follows a closed 3D course. Auto quality adjusts pixel density, shadow maps, cloud sampling and water reflections using frame timings. A lightweight view keeps the same simulation running on WebGL loss.
+- `src/sky/world.js` follows a closed 3D course. Auto quality adjusts pixel density, shadow maps, cloud sampling and water reflections using frame timings. The Three.js WebGPU renderer uses TSL on both the WebGPU and WebGL2 backends. Ultra on WebGPU adds SSGI, SSR and FXAA. Desktop Auto uses them while frame time permits. Performance uses a simpler water material without a second scene render. To exercise WebGL2, append `?webgl` to the game URL. The lightweight view keeps the simulation running if 3D is unavailable.
 - See [credits and licenses](public/static/sky/credits.txt) for the artwork, models, sound and libraries.

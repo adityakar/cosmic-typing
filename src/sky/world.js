@@ -1,8 +1,9 @@
-import * as T from 'three'
+import { LAP } from './race.js'
+import * as T from 'three/webgpu'
 import { gust, balloon, particles, star, trail, slipstream } from './effects.js'
-import { aircraft, model, environment, viewport, release } from './graphics.js'
+import { aircraft, model, environment, viewport } from './graphics.js'
 import { powerEffects } from './power-effects.js'
-import { atmosphere } from './atmosphere.js'
+import { atmosphere, prepareClouds } from './atmosphere.js'
 import { coursePath, buildCourse, routeMap } from './track.js'
 
 const idForLand = (art) =>
@@ -29,7 +30,8 @@ export async function createWorld(
     progress?.((++ready / total) * 0.86)
     return asset
   }
-  const [player, land, scenery, ...others] = await Promise.all([
+  const [, player, land, scenery, ...others] = await Promise.all([
+    prepareClouds(),
     track(aircraft(pilot, paint)),
     track(model(art)),
     Promise.all(idForLand(art).map((name) => track(model(name)))),
@@ -66,20 +68,48 @@ export async function createWorld(
   rim.position.set(8, 1, 3)
   scene.add(sun, sun.target, rim, camera)
   const path = coursePath(id)
-  const sky = atmosphere(scene, id, path, camera)
+  const sunOffset = new T.Vector3(-0.72, dusk ? 0.21 : 0.54, -0.65).normalize().multiplyScalar(128)
+  const sky = atmosphere(scene, id, path, camera, sunOffset)
   const course = buildCourse(scene, path, id, land, scenery)
-  const frame = viewport(root, scene, camera, quality, onLost)
+  const frame = await viewport(root, scene, camera, quality, onLost)
+  if (signal.aborted) {
+    sky.dispose()
+    frame.dispose()
+    return
+  }
   const { renderer } = frame
+  const advanced = quality === 'ultra' || (quality === 'auto' && !matchMedia('(pointer:coarse)').matches)
+  let post
+  if (renderer.backend.isWebGPUBackend && advanced) {
+    try {
+      post = (await import('./lighting.js')).lighting(renderer, scene, camera)
+    } catch (error) {
+      console.warn('Direct lighting selected', error)
+    }
+  }
+  if (signal.aborted) {
+    post?.dispose()
+    sky.dispose()
+    frame.dispose()
+    return
+  }
+  frame.state.post = !!post
   const here = path.at(0)
-  sun.position.copy(here).add(new T.Vector3(-85, 88, -55))
+  sun.position.copy(here).add(sunOffset)
   sun.target.position.copy(here)
+  const shadows = renderer.shadowMap.enabled
+  renderer.shadowMap.enabled = false
+  sky.sea.visible = false
   const reflection = environment(renderer, scene, here, frame.quality)
+  sky.sea.visible = true
+  renderer.shadowMap.enabled = shadows
   scene.environmentIntensity = 0.39
   const plane = player.obj
+  const flyers = [plane, ...others.map((o) => o.obj)]
   scene.add(plane)
   const twins = [plane.clone(), plane.clone()]
   scene.add(...twins)
-  const fx = powerEffects(scene, camera, race, plane, others, motion)
+  const fx = powerEffects(scene, camera, race, plane, others, motion, sky.volume)
   const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[
     pilot
   ]
@@ -94,6 +124,16 @@ export async function createWorld(
   others.forEach((r) => {
     scene.add(r.obj)
   })
+  let runway = -25,
+    contactHeight = 0,
+    priorHeight = 0,
+    rolled = false
+  const groundHeight = -7
+  const wheels = {
+    fox: { base: 1.177, contact: [0.22, 0.157] },
+    pip: { base: 1.41, contact: [-0.058, 0.23] },
+    luna: { base: 1.18, contact: [0.28, 0.03] }
+  }
   let time = 0,
     passing = -4,
     rollStart = -5,
@@ -104,16 +144,11 @@ export async function createWorld(
     discharge = -5
   let waveAt = -4,
     waveKind,
-    rotor = 0,
-    finishTime = 0
-  const sunOffset = new T.Vector3(-85, 88, -55)
+    rotor = 0
   function react(name, value) {
     fx.react(name, value)
     if (name === 'word' || name === 'earned') passing = time
     if (name === 'finish') {
-      finishTime = time
-      rolls = 1
-      rollStart = time
       passing = discharge = time
     }
     if (name === 'miss') miss = time
@@ -137,23 +172,64 @@ export async function createWorld(
     if (signal.aborted) return
     frame.measure(dt)
     sun.castShadow = frame.quality > 0
-    time += Math.min(dt, 0.08)
-    const flyout = race.done && motion ? time - finishTime : 0
-    const d = race.distance + flyout * 13,
+    const focus = race.highlight
+    const simDt = focus ? dt / 3 : dt
+    time += Math.min(simDt, 0.1)
+    const starting = race.phase === 'launch',
+      approaching = race.phase === 'approach',
+      landing = race.phase === 'landing',
+      rolling = race.phase === 'rollout'
+    const runwayTarget = starting
+      ? -25 + race.offset * 0.42
+      : landing
+        ? race.length + 16 * race.approachTime
+        : rolling
+          ? race.length + 16 * race.approachTime + 24 * race.rollout * (2 - race.rollout)
+          : race.distance
+    runway = starting ? T.MathUtils.damp(runway, runwayTarget, 3, dt) : runwayTarget
+    if (rolling && !rolled) {
+      contactHeight = priorHeight
+      rolled = true
+    }
+    const d =
+        starting || landing || rolling ? runway : race.distance - 22.48 * (1 - smooth(race.distance / 34)),
       aspect = camera.aspect
     const scale = Math.min(1, aspect * 1.16)
     const boost = race.boost ? 1 : 0
     const speed = race.speed / 32
-    const height = (race.lift - 1) * 9
-    const takeoff = motion ? Math.max(smooth((race.countdown - 1.2) / 1.8), smooth(flyout / 1.65)) : 0
+    const nearStrip = Math.abs(d - Math.round(d / LAP) * LAP) < 53
+    const base = groundHeight + wheels[pilot].base * scale
+    const altitude = Math.max((race.lift - 1) * 9, Math.max(1.35 - path.at(d).y, nearStrip ? base : -10))
+    let height = starting
+      ? base
+      : rolling
+        ? T.MathUtils.lerp(contactHeight, base, smooth(race.rollout / 0.125))
+        : T.MathUtils.lerp(base, altitude, smooth(d / 32))
+    if (approaching || landing)
+      height = T.MathUtils.lerp(altitude, base + 0.63, smooth((d - race.length + 64) / 66))
+    priorHeight = height
+    const takeoff = motion ? smooth((race.countdown - race.countLength + 1.8) / 1.8) : 0
     const roll = motion ? tau * rolls * smooth((time - rollStart) / (0.65 * rolls + 0.44)) : 0
     const wobble = motion ? Math.sin((time - miss) * 23) * Math.max(0, 1 - (time - miss) * 3) : 0
-    side = T.MathUtils.damp(side, race.lane * 3, 6, dt)
-    bank = T.MathUtils.damp(bank, path.bank(d) * speed - 0.33 * (race.lane - side / 3), 5, dt)
+    side = T.MathUtils.damp(side, race.lane * 3, 6, simDt)
+    bank = T.MathUtils.damp(
+      bank,
+      starting || landing || rolling ? 0 : path.bank(d) * speed - 0.33 * (race.lane - side / 3),
+      5,
+      simDt
+    )
     plane.scale.setScalar(4.1 * scale)
     plane.position.copy(path.at(d, side, height))
-    orient(plane, d, roll + (motion ? bank + wobble * 0.17 : bank * 0.42), 0.09 + race.vertical * 0.28)
-    rotor += dt * (race.waiting ? 0.1 : 0.5 + speed * 0.65)
+    orient(
+      plane,
+      d,
+      roll + (motion ? bank + wobble * 0.17 : bank * 0.42),
+      starting || rolling ? 0 : landing ? -0.09 : 0.09 + race.vertical * 0.28
+    )
+    if (nearStrip) plane.position.y = Math.max(plane.position.y, here.y + base)
+    if (rolling && race.rollout >= 0.125 && motion)
+      fx.contact(race.rollout, wheels[pilot].contact, here.y + groundHeight)
+    rotor += simDt * (race.waiting ? 0.1 : 0.5 + speed * 0.65)
     player.spin?.(rotor)
     chart?.()
     wave(motion ? time - waveAt : 4, waveKind, d, path)
@@ -179,44 +255,106 @@ export async function createWorld(
     })
     others.forEach(({ obj, spin }, i) => {
       const r = race.rivals[i]
-      const s = r.distance
-      obj.visible = !r.finished && Math.abs(d - s) < 210
-      obj.position.copy(path.at(s, r.lane * 4.2, 0.45 + Math.sin(time + i) * 0.48))
+      const s = r.distance - (i ? 26 : 22) * (1 - smooth(r.distance / 35))
+      obj.visible = !landing && !rolling && !r.finished && Math.abs(d - s) < 210
+      obj.position.copy(
+        path.at(
+          s,
+          r.lane * 4.8,
+          T.MathUtils.lerp(
+            -7 + (r.key === 'pip' ? 1.12 : 0.94) * scale,
+            0.45 + Math.sin(time + i) * 0.48,
+            smooth((s + 3) / 32)
+          )
+        )
+      )
       obj.scale.setScalar(3.25 * scale)
       orient(obj, s, path.bank(s) + (motion ? r.spin * 4 : 0), 0.06)
       spin?.(time)
     })
-    const follow = path.at(d - 9.6, side * 0.38, 4.1 + height * 0.69)
-    const target = path.at(d + 12, side * 0.46, 1.05 + height * 0.46)
+    const follow = path.at(d - 9.6, side * 0.38, 3.7 + height * 0.88)
+    const target = path.at(d + 12, side * 0.46, 0.45 + height * 0.82)
+    if (focus) {
+      const t = focus.elapsed / 1.8
+      const shot = smooth(t / 0.19) * smooth((1 - t) / 0.26)
+      const subject =
+        focus.key === pilot ? plane : others[race.rivals.findIndex((r) => r.key === focus.key)].obj
+      const at = subject.position
+      const off = path.tangent(
+        focus.key === pilot ? d : race.rivals.find((r) => r.key === focus.key).distance
+      )
+      const wing = off.clone().cross(new T.Vector3(0, 1, 0))
+      const angle = T.MathUtils.lerp(-0.72, 0.76, t)
+      const view = at
+        .clone()
+        .addScaledVector(wing, Math.cos(angle) * 7.6)
+        .addScaledVector(off, Math.sin(angle) * 7.6)
+      view.y += 1.6 + Math.sin(t * Math.PI)
+      follow.lerp(view, shot)
+      target.lerp(at.clone().add(new T.Vector3(0, 0.83, 0)), shot)
+    }
+
+    if (motion && (approaching || landing || rolling) && d > race.length - 12) {
+      const pastLine = d - race.length
+      const angle = 1.88 * smooth((pastLine + 12) / 38)
+      follow.lerp(
+        path.at(d - 9.6 * Math.cos(angle), 8 * Math.sin(angle), height + 3.3),
+        smooth((pastLine + 12) / 12)
+      )
+      target.lerp(plane.position, smooth((pastLine + 7) / 14))
+    }
     camera.position.copy(follow)
     if (takeoff > 0) {
       const angle = takeoff * 2.4
-      camera.position.copy(path.at(d - 9 * Math.cos(angle), 7 * Math.sin(angle), 3.8))
+      camera.position.copy(path.at(d - 9 * Math.cos(angle), 7 * Math.sin(angle), 3.6 + height * 0.9))
       target.lerp(plane.position, smooth(takeoff * 4))
     }
-    camera.fov = T.MathUtils.damp(camera.fov, 57 + (motion ? speed * 4 + boost * 6 : 0), 4, dt)
+    camera.fov = T.MathUtils.damp(
+      camera.fov,
+      (focus ? 47 : 57) + (motion ? speed * 4 + boost * 6 : 0),
+      4,
+      dt
+    )
     camera.updateProjectionMatrix()
     camera.lookAt(target)
     if (motion) camera.rotateZ(bank * 0.24)
-    sky.draw(motion ? time : 0, frame.quality)
+    sky.draw(motion ? time : 0, frame.quality, flyers)
     course(time, d, frame.quality)
     sun.target.position.copy(plane.position)
     sun.position.copy(plane.position).add(sunOffset)
     wind(d, motion ? 0.2 * speed + 0.6 * boost : 0, aspect)
     spray(motion ? time - Math.max(discharge, passing) : 4, time - discharge < 1.45)
     if (motion && !takeoff)
-      trails.forEach((update) => update(plane, dt, speed, race.streak >= 3 || boost, time))
+      trails.forEach((update) => update(plane, simDt, speed, race.streak >= 3 || boost, time))
     fx.draw(time)
+    renderFrame()
+  }
+  function renderFrame() {
+    const cinematicLight = post && frame.state.post && frame.quality > 0
+    const mode = cinematicLight ? 'SSGI + SSR' : 'Direct'
+    if (renderer.domElement.dataset.lighting !== mode) renderer.domElement.dataset.lighting = mode
+    if (cinematicLight) {
+      try {
+        post.render()
+        return
+      } catch (error) {
+        post.dispose()
+        post = null
+        console.warn('Switching to direct lighting', error)
+      }
+    }
     renderer.render(scene, camera)
   }
   function dispose() {
     root.querySelector('#map')?.remove()
+    post?.dispose()
     reflection.dispose()
     sky.dispose()
     frame.dispose()
   }
   try {
     draw(0)
+    frame.onResize(renderFrame)
     return { draw, react, dispose }
   } catch (error) {
     dispose()

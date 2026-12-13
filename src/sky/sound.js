@@ -10,7 +10,12 @@ const levels = {
   frost: 0.62,
   hit: 0.5,
   burst: 0.44,
-  launch: 0.56,
+  latch: 0.61,
+  ignition: 0.82,
+  lift: 0.53,
+  touchdown: 0.66,
+  afterburn: 0.33,
+  rush: 0.43,
   repel: 0.53,
   flares: 0.51,
   shield: 0.55,
@@ -104,11 +109,18 @@ export class AudioTrack {
     return clip
   }
 
-  engine(speed, warning) {
+  engine(speed, warning, boost, slow) {
+    if (this.enabled && boost && (!this.clips.afterburn || this.clips.afterburn.paused))
+      this.play('afterburn', true)
+    if (!boost) this.clips.afterburn?.pause()
+    if (this.gains[this.track]) {
+      const gain = this.gains[this.track].gain
+      gain.setTargetAtTime(this.volume(this.track) * (slow ? 0.44 : 1), this.ctx.currentTime, 0.08)
+    }
     const clip = this.clips.motor
     if (!clip || clip.paused) return
     clip.preservesPitch = false
-    const pitch = warning ? 0.61 : 0.76 + speed * 0.018
+    const pitch = slow ? 0.52 : warning ? 0.61 : 0.76 + speed * 0.018
     if (Math.abs(clip.playbackRate - pitch) > 0.03) clip.playbackRate = pitch
   }
   note(step, delay = 0) {

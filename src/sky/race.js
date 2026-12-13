@@ -1,3 +1,4 @@
+export const IGNITION = 0.87
 import { pilots } from './flight.js'
 
 export const LAP = 960
@@ -64,11 +65,11 @@ const sets = [
 const code = ['if', 'then', 'left', 'else', 'right', 'repeat', 'spin', 'clone', 'forever', 'orbit']
 const step = 1 / 60
 const bound = (x, min, max) => Math.max(min, Math.min(x, max))
-const damp = (a, b, rate) => a + (b - a) * (1 - Math.exp(-rate * step))
+const damp = (a, b, rate, step) => a + (b - a) * (1 - Math.exp(-rate * step))
 
 export class Race {
   time = 0
-  countdown = 3
+  ready = false
   accumulator = 0
   paused = false
   done = false
@@ -108,7 +109,18 @@ export class Race {
   orbit = false
   events = []
 
-  constructor(id, mode, pilot, recent) {
+  constructor(id, mode, pilot, recent, { laps = 2, cinematic = true } = {}) {
+    this.laps = Number.isInteger(laps) && laps >= 1 && laps <= 5 ? laps : 2
+    this.length = this.laps * LAP
+    this.cinematic = cinematic
+    this.phase = 'launch'
+    this.countdown = this.countLength = { practice: 7, rookie: 7, racer: 5, ace: 4 }[mode]
+    this.realTime = 0
+    this.approachTime = 0
+    this.rollout = 0
+    this.highlights = 0
+    this.lastCut = -40
+    this.highlight = null
     this.id = id
     this.mode = mode
     this.pilot = pilot
@@ -133,17 +145,20 @@ export class Race {
             flares: 0,
             immune: 0,
             counter: null,
+            reaction: i ? 0.52 : 0.16,
             nextMove: 9 + i * 6,
             move: 0,
             finished: false
           }))
-    this.next()
+    this.options = [{ word: 'launch' }]
+    this.duration = this.deadline = 0
   }
 
   get lap() {
-    return this.distance >= LAP ? 2 : 1
+    return Math.min(this.laps, Math.floor(this.distance / LAP) + 1)
   }
   get place() {
+    if (this.placement) return this.placement
     return 1 + this.rivals.filter((r) => r.distance > this.distance || r.finished).length
   }
   get remaining() {
@@ -152,8 +167,16 @@ export class Race {
   get timed() {
     return !!this.options[0].item
   }
+  takeoff() {
+    this.phase = 'race'
+    this.ready = false
+    this.lastHit = this.time
+    this.emit('takeoff')
+    this.next()
+  }
+
   get active() {
-    return !this.paused && !this.done && this.countdown <= 0
+    return !this.paused && !this.done
   }
   emit(name, value) {
     this.events.push({ name, value })
@@ -175,8 +198,7 @@ export class Race {
         item,
         lane: pair.length === 1 ? 0 : j ? 1 : -1
       }))
-      this.duration =
-        1.3 + (((pair.at(-1)[0].length - 0.45) * 12) / this.pace) * (this.lap === 2 ? 0.89 : 1)
+      this.duration = 1.3 + (((pair.at(-1)[0].length - 0.45) * 12) / this.pace) * (this.lap > 1 ? 0.89 : 1)
       this.deadline = this.time + this.duration
       this.emit('offer', this.options.length)
     } else if (this.id === 2) {
@@ -186,7 +208,7 @@ export class Race {
       this.command = { index, word, star: index < 5 ? this.star : null }
       this.options = [{ word }]
     } else {
-      const difficulty = Number(this.lap === 2) + Number(this.mode === 'ace') + this.id
+      const difficulty = Number(this.lap > 1) + Number(this.mode === 'ace') + this.id
       const bag = sets[Math.min(3, difficulty + Number(this.words % 5 === 3))]
       let word = this.words === 0 && this.id === 0 ? 'sun' : bag[Math.floor(Math.random() * bag.length)]
       if (word === this.options?.[0]?.word) word = bag[(bag.indexOf(word) + 1) % bag.length]
@@ -196,6 +218,22 @@ export class Race {
 
   type(key) {
     if (!this.active) return
+    if (this.phase !== 'race') {
+      if (this.phase === 'rollout' || this.ready) return
+      const word = this.options[0].word
+      this.hint = key !== word[this.offset]
+      if (this.hint) {
+        this.emit('miss')
+        return
+      }
+      this.emit('hit', this.offset)
+      if (++this.offset === word.length) {
+        this.ready = true
+        if (this.phase === 'launch' && !this.countdown) this.takeoff()
+        if (this.phase === 'landing') this.phase = 'rollout'
+      }
+      return
+    }
     const selected = this.options.find((o) => o.word[this.offset] === key)
     if (!selected) {
       if (this.threat?.dodge) this.threat.dodge = 3
@@ -224,7 +262,7 @@ export class Race {
       this.protect(this, 'flares')
     }
     this.hits++
-    this.power = Math.min(1.32, this.power + 12 / (2.65 * this.pace))
+    this.power = Math.min(1.32, this.power + (this.highlight ? 4 : 12) / (2.65 * this.pace))
     this.emit('hit', this.offset)
     if (++this.offset < selected.word.length) return
     this.words++
@@ -286,13 +324,13 @@ export class Race {
       target.immune > 0 ||
       target.recovering ||
       target.waiting ||
-      target.distance > 2 * LAP - 75 ||
+      target.distance > this.length - 182 ||
       target.distance <= source.distance ||
       this.shots.some((s) => s.target === target.key)
     )
       return false
-    if (target === this && (this.incoming || this.attacks >= 2)) return false
-    const duration = target === this ? 3.2 : 1.3
+    if (target === this && (this.incoming || this.attacks >= Math.max(2, this.laps))) return false
+    const duration = target === this ? 3.2 : 2.1
     const shot = { source: source.key, target: target.key, duration, left: duration }
     this.shots.push(shot)
     if (target === this) {
@@ -310,7 +348,7 @@ export class Race {
     return true
   }
 
-  impact(target, kind) {
+  impact(target, kind, source = this.pilot) {
     if (target.finished || target.done || target.immune > 0 || target.recovering || target.waiting) return
     const data = { target: target.key, kind }
     if (kind === 'rocket' && target.flares > 0) {
@@ -333,9 +371,29 @@ export class Race {
     } else target.spin = kind === 'cyclone' ? 2.5 : 1.85
     target.immune = target === this ? 5 : 2.6
     this.emit('impact', data)
+    const close = Math.abs(this.distance - target.distance) < 58
+    if (
+      (source === this.pilot || target === this) &&
+      this.cinematic &&
+      this.phase === 'race' &&
+      !this.warning &&
+      !this.recovering &&
+      !this.waiting &&
+      this.distance > 110 &&
+      this.length - this.distance > 176 &&
+      close &&
+      this.highlights < 2 &&
+      this.time - this.lastCut > 24 &&
+      (kind === 'rocket' || (kind === 'cyclone' && this.streak >= 3))
+    ) {
+      this.highlights++
+      this.lastCut = this.time
+      this.highlight = { key: target.key, elapsed: 0, steps: 0 }
+      this.emit('highlight', target.key)
+    }
   }
 
-  advanceShots() {
+  advanceShots(step) {
     for (const racer of this.racers) {
       racer.immune = Math.max(0, racer.immune - step)
       racer.flares = Math.max(0, racer.flares - step)
@@ -343,19 +401,21 @@ export class Race {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i]
       const target = this.racers.find((r) => r.key === shot.target)
+      const age = shot.duration - shot.left
       shot.left -= step
+      if (age < IGNITION && age + step >= IGNITION) this.emit('ignite', shot)
       if (target !== this && target.counter && shot.left < 0.65 && !target.shield && !target.flares) {
         this.protect(target, target.counter)
         target.counter = null
       }
       if (shot.left > 0 && !target.finished && !target.flares) continue
       this.shots.splice(i, 1)
-      this.impact(target, 'rocket')
+      this.impact(target, 'rocket', shot.source)
     }
   }
 
   use() {
-    if (!this.active || !this.held || this.recovering) return false
+    if (this.phase !== 'race' || !this.active || !this.held || this.recovering) return false
     let item = this.held
     this.held = null
     if (item === 'rocket' && !this.fire(this, this.aheadOf(this)[0])) item = 'boost'
@@ -382,21 +442,55 @@ export class Race {
         if (this.countdown < 1e-8) {
           this.countdown = 0
           this.emit('go')
+          if (this.ready) this.takeoff()
         }
-      } else this.tick()
+      } else if (this.phase === 'launch') {
+        this.time += step
+        this.moveRivals(step)
+      } else if (this.phase === 'approach') {
+        this.time += step
+        this.moveRivals(step)
+        this.lift = damp(this.lift, 1, 2, step)
+        this.speed = damp(this.speed, this.ready ? 29 : 20, 1.7, step)
+        this.advanceDistance(step)
+      } else if (this.phase === 'landing') {
+        this.approachTime += step
+        this.speed = 16
+        if (this.approachTime >= 1.25) this.phase = 'rollout'
+      } else if (this.phase === 'rollout') {
+        const before = this.rollout
+        this.rollout = Math.min(1, this.rollout + step / 2.4)
+        if (before < 0.125 && this.rollout >= 0.125) this.emit('touchdown')
+        this.speed = 18 * (1 - this.rollout)
+        if (this.rollout >= 1) {
+          this.done = true
+          this.emit('finish')
+        }
+      } else if (this.phase === 'race') {
+        this.realTime += step
+        // Keep all pilots on a 60 Hz clock. Scale the integrated time, never skip poses.
+        const dt = this.highlight ? step / 3 : step
+        if (this.highlight) {
+          this.highlight.elapsed += step
+          this.highlight.steps++
+          if (this.highlight.steps >= 108) this.highlight = null
+        }
+        this.tick(dt)
+      }
     }
   }
 
-  tick() {
+  tick(step) {
     this.time += step
     if (this.timed && this.deadline && !this.remaining) {
       this.deadline = 0
       this.emit('expired')
     }
     for (const key of ['boost', 'spin', 'shield']) this[key] = Math.max(0, this[key] - step)
-    this.cruise = damp(this.cruise, this.speed, 0.42)
-    this.advanceShots()
-    this.moveRivals()
+    this.cruise = damp(this.cruise, this.speed, 0.42, step)
+    this.advanceShots(step)
+    this.moveRivals(step)
+    if (this.highlight) this.lastHit += step
     const idle = this.time - this.lastHit
     if (this.recovering > 0) {
       this.recovering = Math.max(0, this.recovering - step)
@@ -413,13 +507,19 @@ export class Race {
       idle > grace || (this.practice && idle > 3)
         ? 0
         : 8 + 20 * thrust + Number(this.boost > 0) * 12 + Math.min(this.streak, 5) * 0.42
-    this.speed = damp(this.speed, target * (this.spin ? 0.26 : 1), this.spin ? 3 : 1.45)
-    this.lane = damp(this.lane, 0, 0.62)
+    this.speed = damp(this.speed, target * (this.spin ? 0.26 : 1), this.spin ? 3 : 1.45, step)
+    this.lane = damp(this.lane, 0, 0.62, step)
     if (!this.practice && idle > grace - 1.4 && !this.warning) {
       this.warning = true
       this.emit('warning')
     }
-    const wanted = this.practice ? 1 : idle > grace ? -0.6 : 0.37 + 0.68 * thrust
+    const wanted = this.highlight
+      ? Math.max(this.lift, 1)
+      : this.practice
+        ? 1
+        : idle > grace
+          ? -0.6
+          : 0.37 + 0.68 * thrust
     this.vertical += step * ((wanted - this.lift) * 4 - 3.4 * this.vertical)
     this.lift = Math.min(1.15, this.lift + this.vertical * step)
     if (this.lift < 0.025) {
@@ -434,17 +534,38 @@ export class Race {
       this.emit('rescue')
       return
     }
+    this.advanceDistance(step)
+  }
+
+  advanceDistance(step) {
     const previous = this.lap
-    this.distance = Math.min(LAP * 2, this.distance + this.speed * step)
+    this.distance = Math.min(this.length, this.distance + this.speed * step)
     if (this.lap !== previous) this.emit('lap')
-    if (this.distance >= LAP * 2) {
-      this.done = true
+    // Give hesitant spellers time to complete a word before changing to the
+    // landing prompt. Never take the plane past the threshold without a prompt.
+    const remaining = this.length - this.distance
+    if (this.phase === 'race' && remaining <= 138 && (!this.offset || remaining <= 100)) {
+      this.phase = 'approach'
+      this.spin = 0
+      this.lane = 0
+      this.vertical = 0
+      this.highlight = null
       this.shots.length = 0
-      this.emit('finish')
+      this.options = [{ word: 'land' }]
+      this.offset = 0
+      this.incoming = this.deadline = this.duration = this.shield = this.boost = this.flares = 0
+      this.held = this.command = null
+      this.hint = this.warning = this.wingmen = false
+      this.emit('approach')
+    }
+    if (remaining === 0) {
+      this.placement = this.place
+      this.phase = this.ready ? 'rollout' : 'landing'
+      this.emit('line')
     }
   }
 
-  moveRivals() {
+  moveRivals(step) {
     if (this.incoming > 0) {
       this.incoming = Math.max(0, this.incoming - step)
       if (!this.incoming) {
@@ -452,12 +573,12 @@ export class Race {
       }
     }
     this.rivals.forEach((r, i) => {
-      if (r.finished) return
+      if (r.finished || (r.distance === 0 && this.time < r.reaction)) return
       for (const key of ['spin', 'boost', 'shield', 'freeze']) r[key] = Math.max(0, r[key] - step)
-      if (this.time >= r.nextMove) {
+      if (this.phase === 'race' && this.time >= r.nextMove) {
         const ahead = this.aheadOf(r)
         const move = (r.move++ + i) % 3
-        r.nextMove += this.mode === 'ace' ? 9 : 14
+        r.nextMove = this.time + (this.mode === 'ace' ? 9 : 14)
         if (!ahead.length) {
           if (move === 0) r.boost = 2.35
           else if (move === 1) r.counter = 'flares'
@@ -473,7 +594,7 @@ export class Race {
           !this.immune &&
           !this.waiting &&
           !this.recovering &&
-          this.distance < 2 * LAP - 75
+          this.distance < this.length - 182
         ) {
           this.incoming = 2.4
           this.emit('attack', r.key)
@@ -482,16 +603,16 @@ export class Race {
       const turn = Math.sin((r.distance / LAP) * 8 * Math.PI + i * 2)
       // Hold a pack on lap one. Release the pace assist before the last bends.
       const goal = { rookie: 26, racer: 29, ace: 31 }[this.mode] + this.id * 0.45 + i * 0.85
-      const assist = bound((1.72 - r.distance / LAP) * 1.65, 0, 1)
+      const assist = bound((this.laps - 0.28 - r.distance / LAP) * 1.65, 0, 1)
       const gap = this.distance - r.distance
       const following = bound(this.cruise + 0.42 * (gap + (i ? 11 : 4)), goal - 8, goal + 9)
       const pace = following * assist + (goal + bound(gap * 0.018, -1, 1)) * (1 - assist)
       const target = (pace + turn * 2.3 + (r.boost ? 8 : 0)) * (r.spin ? 0.18 : r.freeze ? 0.48 : 1)
-      r.speed = damp(r.speed, target, 1.7)
+      r.speed = damp(r.speed, target, 1.7, step)
       r.distance += r.speed * step
       r.lane = (i ? 1 : -1) * (0.77 + turn * 0.24)
-      if (r.distance >= 2 * LAP) {
-        r.distance = 2 * LAP
+      if (r.distance >= this.length) {
+        r.distance = this.length
         r.finished = true
       }
     })
@@ -499,7 +620,7 @@ export class Race {
 
   stats() {
     return {
-      wpm: Math.round((this.hits * 12) / Math.max(1, this.time)),
+      wpm: Math.round((this.hits * 12) / Math.max(1, this.realTime)),
       accuracy: Math.round((100 * this.hits) / (this.hits + this.misses || 1)),
       stars: this.practice ? 1 : 4 - this.place,
       score: Math.max(

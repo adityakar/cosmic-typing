@@ -1,4 +1,28 @@
-import * as T from 'three'
+import { IGNITION } from './race.js'
+import { starFlight } from './choreography.js'
+import { If, texture3D } from 'three/tsl'
+import {
+  Fn,
+  vec2,
+  vec3,
+  vec4,
+  float,
+  uniform,
+  attribute,
+  uv,
+  mix,
+  select,
+  normalLocal,
+  normalViewGeometry,
+  positionViewDirection,
+  positionGeometry,
+  cameraProjectionMatrix,
+  cameraViewMatrix,
+  fwidth,
+  smoothstep,
+  max
+} from 'three/tsl'
+import * as T from 'three/webgpu'
 import { mesh, star } from './effects.js'
 
 const tau = Math.PI * 2
@@ -16,43 +40,30 @@ const colors = {
 // Keep the center of the shell clear. Its cells illuminate as a wave sweeps
 // from nose to tail, then light up together when it absorbs a hit.
 function canopy(plane) {
-  const uniforms = { clock: { value: 0 }, contact: { value: 0 }, ice: { value: 0 } }
-  const glass = new T.ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `
-   varying vec3 viewNormal,viewPos,local;
-   void main(){
-     vec4 p=modelViewMatrix*vec4(position,1.);
-     viewNormal=normalize(normalMatrix*normal);
-     viewPos=-p.xyz;
-     local=normal;
-     gl_Position=projectionMatrix*p;
-   }`,
-    fragmentShader: `
-    uniform float clock,contact,ice;
-    varying vec3 viewNormal,viewPos,local;
-    float hex(vec2 p){
-      vec2 s=vec2(1.,1.73205);
-      vec2 a=mod(p,s)-.5*s;
-      vec2 b=mod(p+.5*s,s)-.5*s;
-      vec2 q=abs(dot(a,a)<dot(b,b)?a:b);
-      float edge=max(dot(q,vec2(.5,.866025)),q.x);
-      return smoothstep(.46-fwidth(edge),.49,edge);
-    }
-    void main(){
-      float rim=pow(1.-max(0.,dot(normalize(viewNormal),normalize(viewPos))),1.7);
-      float sweep=pow(.5+.5*cos(local.x*6.+clock*3.),10.);
-      float grid=hex(local.zy*5.6);
-      float band=smoothstep(.36,.95,rim);
-      float intensity=.12+.66*rim+grid*(.19+.42*sweep)+.13*sweep;
-      vec3 blue=mix(vec3(.01,.47,1.),vec3(.15,1.,.95),sweep);
-      vec3 c=mix(blue,vec3(.76,.94,1.),ice);
-      c+=vec3(.55,.86,1.)*(band+.31*grid+contact);
-      gl_FragColor=vec4(c,min(.96,intensity+.33*contact));
-    }`
-  })
+  const uniforms = { clock: uniform(0), ice: uniform(0), contact: uniform(0) }
+  const glass = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })
+  glass.outputNode = Fn(() => {
+    const rim = normalViewGeometry.dot(positionViewDirection).clamp().oneMinus().pow(1.7)
+    const sweep = normalLocal.x.mul(6).add(uniforms.clock.mul(3)).cos().mul(0.5).add(0.5).pow(10)
+    const p = normalLocal.zy.mul(5.6)
+    const size = vec2(1, 1.73205)
+    const a = p.div(size).fract().sub(0.5).mul(size),
+      b = p.div(size).add(0.5).fract().sub(0.5).mul(size)
+    const q = select(a.dot(a).lessThan(b.dot(b)), a, b).abs()
+    const edge = max(q.dot(vec2(0.5, 0.866025)), q.x)
+    const grid = smoothstep(float(0.46).sub(fwidth(edge)), 0.49, edge)
+    const alpha = rim
+      .mul(0.66)
+      .add(0.12)
+      .add(grid.mul(sweep.mul(0.42).add(0.19)))
+      .add(sweep.mul(0.13))
+      .add(uniforms.contact.mul(0.33))
+    const blue = mix(vec3(0.01, 0.47, 1), vec3(0.15, 1, 0.95), sweep)
+    const lit = mix(blue, vec3(0.76, 0.94, 1), uniforms.ice).add(
+      vec3(0.55, 0.86, 1).mul(rim.smoothstep(0.36, 0.95).add(grid.mul(0.31)).add(uniforms.contact))
+    )
+    return vec4(lit.pow(2.2), alpha.min(0.96))
+  })()
   const bubble = mesh(plane, new T.SphereGeometry(0.745, 48, 32), glass)
   bubble.visible = false
   return (racer, clock, flash) => {
@@ -69,33 +80,31 @@ function thrusters(plane) {
   const jets = new T.Group()
   plane.add(jets)
   jets.visible = false
-  const plume = new T.ShaderMaterial({
+
+  const plume = new T.MeshBasicNodeMaterial({
     transparent: true,
-    depthWrite: false,
     side: T.DoubleSide,
-    forceSinglePass: true,
-    uniforms: { clock: { value: 0 }, spectrum: { value: 0 } },
-    vertexShader: `
-     uniform float clock;
-     varying vec2 tex;
-     void main(){
-       tex=uv;
-       vec3 p=position;
-       p.xz*=1.+.12*uv.y*sin(25.*uv.x+8.*uv.y+clock*25.);
-       p.y+=uv.y*.09*sin(clock*38.+uv.x*12.566);
-       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-     }`,
-    fragmentShader: `
-     varying vec2 tex;
-     uniform float clock,spectrum;
-     void main(){
-       float heat=tex.y+.055*sin(tex.x*31.4+tex.y*11.-clock*27.);
-       vec3 hot=mix(vec3(1.,1.,.9),vec3(1.,.84,.04),smoothstep(.08,.42,heat));
-       hot=mix(hot,vec3(1.,.18,.01),smoothstep(.35,.85,heat));
-       vec3 comet=mix(vec3(.78,1.,1.),vec3(.01,.81,1.),smoothstep(.07,.32,heat));
-       gl_FragColor=vec4(mix(hot,comet,spectrum),1.-smoothstep(.52,1.,heat));
-     }`
+    depthWrite: false,
+    forceSinglePass: true
   })
+  const clock = uniform(0),
+    spectrum = uniform(0)
+  plume.positionNode = Fn(() => {
+    const p = positionGeometry
+    const radius = uv().x.mul(25).add(uv().y.mul(8)).add(clock.mul(25)).sin().mul(uv().y).mul(0.12).add(1)
+    const y = clock.mul(38).add(uv().x.mul(12.566)).sin().mul(uv().y).mul(0.09).add(p.y)
+    return vec3(p.x.mul(radius), y, p.z.mul(radius))
+  })()
+  plume.outputNode = Fn(() => {
+    const heat = uv().x.mul(31.4).add(uv().y.mul(11)).sub(clock.mul(27)).sin().mul(0.055).add(uv().y)
+    const hot = mix(
+      mix(vec3(1.6, 1.3, 0.89), vec3(1.4, 0.68, 0.01), heat.smoothstep(0.08, 0.42)),
+      vec3(1, 0.042, 0.002),
+      heat.smoothstep(0.35, 0.85)
+    )
+    const blue = mix(vec3(0.69, 1.3, 1.5), vec3(0.01, 0.69, 1.4), heat.smoothstep(0.07, 0.32))
+    return vec4(mix(hot, blue, spectrum), heat.smoothstep(0.52, 1).oneMinus())
+  })()
   for (const sign of [-1, 1]) {
     const jet = mesh(
       jets,
@@ -119,15 +128,15 @@ function thrusters(plane) {
   }
   return (active, time, comet) => {
     jets.visible = !!active
-    plume.uniforms.clock.value = time
-    plume.uniforms.spectrum.value = comet ? 1 : 0
+    clock.value = time
+    spectrum.value = comet ? 1 : 0
   }
 }
 
 // One bounded buffer per scene. GPU-facing quads draw soft smoke, sparks,
 // and four-point glints, including on devices with small GL point-size limits.
-function motes(scene) {
-  const count = 520
+function motes(scene, volume) {
+  const count = 1060
   const geo = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1))
   const centers = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
   const styles = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3)
@@ -135,34 +144,50 @@ function motes(scene) {
   geo.setAttribute('centerPos', centers)
   geo.setAttribute('style', styles)
   geo.setAttribute('tint', colors)
-  const material = new T.ShaderMaterial({
-    depthWrite: false,
-    transparent: true,
-    vertexShader: `
-     attribute vec3 centerPos,tint,style;
-     varying vec3 rgb;
-     varying vec2 tex;
-     varying float alpha,kind;
-     void main(){
-       vec4 p=viewMatrix*vec4(centerPos,1.);
-       p.xy+=position.xy*style.x;
-       gl_Position=projectionMatrix*p;
-       tex=uv*2.-1.;
-       alpha=style.y;
-       kind=style.z;
-       rgb=tint;
-     }`,
-    fragmentShader: `
-     varying vec3 rgb; varying vec2 tex; varying float alpha,kind;
-     void main(){
-       float r=length(tex);
-       vec2 q=abs(tex);
-       float sparkle=1.-smoothstep(.05,.14,q.x*q.y+.1*r);
-       float glow=1.-smoothstep(.0,1.,r);
-       float strength=kind<.5?glow:kind<1.5?glow*glow:sparkle;
-       gl_FragColor=vec4(mix(rgb,vec3(1.),.55*glow*glow),strength*alpha);
-     }`
-  })
+
+  const material = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })
+  const style = attribute('style', 'vec3')
+  material.vertexNode = Fn(() => {
+    const pos = cameraViewMatrix.mul(vec4(attribute('centerPos', 'vec3'), 1))
+    return cameraProjectionMatrix.mul(pos.add(vec4(positionGeometry.xy.mul(style.x), 0, 0)))
+  })()
+  material.outputNode = Fn(() => {
+    const q = uv().mul(2).sub(1).abs()
+    const r = q.length()
+    const sparkle = q.x.mul(q.y).add(r.mul(0.1)).smoothstep(0.05, 0.14).oneMinus()
+    const glow = r.smoothstep(0, 1).oneMinus()
+    const strength = select(
+      style.z.lessThan(0.5),
+      glow,
+      select(style.z.lessThan(1.5), glow.mul(glow), sparkle)
+    )
+
+    const rgba = vec4(0).toVar()
+    If(style.z.greaterThan(2.5), () => {
+      const xy = uv().mul(2).sub(1)
+      const depth = float(1).sub(xy.dot(xy)).max(0).sqrt()
+      const density = float(0).toVar()
+      const seed = attribute('centerPos', 'vec3').mul(0.046)
+      // Integrate five slices of turbulent density through each expanding puff.
+      for (let slice = -2; slice <= 2; slice++) {
+        const z = depth.mul(slice * 0.4)
+        const p = vec3(xy, z)
+        const noise = texture3D(volume, seed.add(p.mul(0.32))).level(0).r
+        density.addAssign(p.dot(p).oneMinus().max(0).mul(noise.smoothstep(0.14, 0.88)))
+      }
+      rgba.assign(
+        vec4(
+          attribute('tint', 'vec3').mul(xy.y.mul(0.23).add(0.87)),
+          density.mul(depth).mul(-0.42).exp().oneMinus().mul(style.y)
+        )
+      )
+    }).Else(() => {
+      rgba.assign(
+        vec4(mix(attribute('tint', 'vec3'), vec3(1), glow.mul(glow).mul(0.55)), strength.mul(style.y))
+      )
+    })
+    return rgba
+  })()
   const pool = mesh(scene, geo, material)
   pool.frustumCulled = false
   let n = 0
@@ -171,14 +196,16 @@ function motes(scene) {
     add(p, size, tint, opacity = 1, type = 1) {
       if (n >= count || opacity <= 0) return
       centers.setXYZ(n, p.x, p.y, p.z)
-      color.set(tint).convertLinearToSRGB()
+      color.set(tint)
       colors.setXYZ(n, color.r, color.g, color.b)
       styles.setXYZ(n, size, opacity, type)
       n++
     },
     flush() {
       pool.visible = n > 0
+      if (!n) return
       geo.instanceCount = n
+      for (const data of [centers, styles, colors]) data.addUpdateRange(0, n * 3)
       centers.needsUpdate = styles.needsUpdate = colors.needsUpdate = true
       n = 0
     }
@@ -206,17 +233,46 @@ function firework(scene) {
   flare.rotation.z = Math.PI
   const core = mesh(sprite, new T.ConeGeometry(0.125, 0.61, 12), flat(0xffff88), 0, -0.82, 0.12)
   core.rotation.z = Math.PI
+  const exhaust = new T.Group()
+  exhaust.position.y = -0.49
+  exhaust.add(flare, core)
+  flare.position.y = -0.47
+  core.position.y = -0.37
+  sprite.add(exhaust)
+  sprite.userData.exhaust = exhaust
   scene.add(sprite)
   sprite.visible = false
   return sprite
 }
 
-export function powerEffects(scene, camera, race, plane, others, motion) {
-  const puffs = motes(scene)
+const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1)
+function hatch(plane) {
+  const pair = new T.Group()
+  for (const sign of [-1, 1]) {
+    const hinge = new T.Group()
+    hinge.position.set(0.03, -0.157, 0.098 * sign)
+    hinge.userData.sign = sign
+    mesh(
+      hinge,
+      new T.BoxGeometry(0.42, 0.025, 0.101),
+      new T.MeshStandardMaterial({ color: 0xd69530, roughness: 0.25, metalness: 0.45 }),
+      0,
+      0,
+      -sign * 0.05
+    )
+    pair.add(hinge)
+  }
+  pair.visible = false
+  plane.add(pair)
+  return pair
+}
+export function powerEffects(scene, camera, race, plane, others, motion, volume) {
+  const puffs = motes(scene, volume)
   const bodies = [plane, ...others.map((r) => r.obj)]
   const units = race.racers.map((r, i) => ({
     state: r,
     obj: bodies[i],
+    hatch: hatch(bodies[i]),
     cover: canopy(bodies[i]),
     jets: thrusters(bodies[i]),
     spark: firework(scene),
@@ -225,6 +281,7 @@ export function powerEffects(scene, camera, race, plane, others, motion) {
     hit: -10,
     color: colors.rocket,
     shot: null,
+    soot: [],
     trail: [],
     smoke: [[], []]
   }))
@@ -235,6 +292,7 @@ export function powerEffects(scene, camera, race, plane, others, motion) {
     if (name === 'flares') byKey(data).flare = now
     if (!['impact', 'absorb', 'decoy'].includes(name)) return
     const u = byKey(data.target)
+    u.damage = name === 'impact' && data.kind !== 'freeze'
     u.hit = now
     u.color = colors[name] ?? colors[data.kind]
     if (name === 'absorb') u.flash = now
@@ -270,54 +328,113 @@ export function powerEffects(scene, camera, race, plane, others, motion) {
       })
     }
   }
+  const up = new T.Vector3(0, 1, 0)
+  const light = new T.PointLight(0xff8b24, 0, 11, 1.55)
+  scene.add(light)
+  function illuminate(p, strength, color = 0xff8c26) {
+    if (strength <= light.intensity) return
+    light.position.copy(p)
+    light.color.setHex(color)
+    light.intensity = strength
+  }
   function launch(u) {
     const shot = race.shots.find((s) => s.target === u.state.key)
-    u.spark.visible = !!shot
-    if (!u.spark.visible) {
-      u.trail.length = 0
-      return
+    const rocket = u.spark
+    rocket.visible = !!shot
+    if (shot) {
+      const age = shot.duration - shot.left
+      const source = byKey(shot.source)
+      const right = new T.Vector3(0, 0, u.state.lane < 0 ? -1 : 1).applyQuaternion(source.obj.quaternion)
+      const sample = (t) => starFlight(source.obj.position, u.obj.position, right, t, shot.duration)
+      source.hatch.visible = motion && age < 1.23
+      if (source.hatch.visible) {
+        const angle = smooth(age / 0.32) * (1 - smooth((age - 0.89) / 0.34))
+        for (const door of source.hatch.children) door.rotation.x = door.userData.sign * angle * 1.35
+      }
+      const burning = age >= IGNITION
+      const local = sample(age)
+      const forward = new T.Vector3(1, 0, 0).applyQuaternion(source.obj.quaternion)
+      const tangent = sample(age + 0.012)
+        .sub(sample(age - 0.012))
+        .normalize()
+      const turn = smooth((age - IGNITION + 0.12) / 0.28)
+      const dir = forward.lerp(tangent, turn).normalize()
+      const size = Math.min(1, camera.aspect * 1.4) * (0.53 + 0.37 * turn)
+      rocket.scale.setScalar(size)
+      rocket.position.copy(local)
+      rocket.quaternion.setFromUnitVectors(up, dir)
+      rocket.visible = age > 0.11
+      rocket.userData.exhaust.visible = burning
+      if (!motion) {
+        rocket.position.copy(u.obj.position).y += 2
+        rocket.quaternion.copy(camera.quaternion)
+        return
+      }
+      if (u.shot !== shot) {
+        u.shot = shot
+        u.trail.length = 0
+      }
+      if (burning) {
+        const flame = rocket.userData.exhaust
+        flame.scale.y = 1.25 + 0.2 * Math.sin(now * 68)
+        const tail = local.clone().addScaledVector(dir, -size * 1.03)
+        const flash = clamp(1 - (age - IGNITION) * 4)
+        illuminate(tail, 18 + 42 * flash)
+        puffs.add(tail, 2.6 + flash * 2, 0xff8b23, 0.9)
+        if (!u.trail.length || now - u.trail[0].born > 0.009) u.trail.unshift({ p: tail, born: now })
+      }
     }
-    if (!motion) {
-      u.spark.position.set(0, 1.85, 0).applyQuaternion(camera.quaternion).add(u.obj.position)
-      u.spark.quaternion.copy(camera.quaternion)
-      u.spark.scale.setScalar(0.64)
-      return
-    }
-    const progress = clamp(1 - shot.left / shot.duration)
-    const from = byKey(shot.source).obj.position
-    const to = u.obj.position
-    const arc = Math.sin(progress * Math.PI)
-    v.lerpVectors(from, to, progress)
-    // Swing the star into the chase camera for the final warning.
-    if (u.state === race) {
-      const side = byKey(shot.source).state.lane < 0 ? -1 : 1
-      v.set(side * (1 - progress) * Math.min(6, camera.aspect * 3), 1.6 * arc, 2.7 * (1 - progress))
-        .applyQuaternion(camera.quaternion)
-        .add(to)
-    } else {
-      v.add(
-        new T.Vector3(
-          (u.state.lane > 0 ? 1 : -1) * arc * Math.min(3.8, camera.aspect * 3),
-          1.7 * arc,
-          0
-        ).applyQuaternion(camera.quaternion)
-      )
-    }
-    u.spark.position.copy(v)
-    u.spark.quaternion.copy(camera.quaternion)
-    const direction = u.state === race ? Math.sign(byKey(shot.source).state.lane) : Math.sign(u.state.lane)
-    u.spark.rotateZ(direction * (progress * 1.9 - 1.05))
-    u.spark.scale.setScalar((0.82 + 0.22 * arc) * Math.min(1, camera.aspect * 1.5))
-    puffs.add(v, 2.9, 0xff661d, 0.58)
-    if (u.shot !== shot) {
-      u.trail.length = 0
-      u.shot = shot
-    }
-    if (!u.trail.length || now - u.trail[0].born > 0.012) u.trail.unshift({ p: v.clone(), born: now })
-    while (u.trail.length && now - u.trail.at(-1).born > 0.44) u.trail.pop()
+    while (u.trail.length && now - u.trail.at(-1).born > 0.99) u.trail.pop()
     for (const { born, p } of u.trail) {
-      const t = (now - born) / 0.44
-      puffs.add(p, 1.1 * (1 - t) + 0.22, t < 0.4 ? 0xffed48 : 0xff5624, 1 - t, t > 0.6 ? 2 : 0)
+      const t = now - born
+      const heat = Math.exp(-10 * t)
+      v.copy(p)
+      v.y += t * 0.92
+      puffs.add(v, 0.55 + 2.1 * t, heat > 0.34 ? 0xffbe44 : 0xb8c4d8, 0.83 * (1 - t) ** 2, 3)
+      if (t < 0.33) {
+        for (let i = 0; i < 3; i++) {
+          const a = born * 492 + i * 2.1
+          v.copy(p)
+          v.x += Math.cos(a) * t * 3
+          v.z += Math.sin(a) * t * 3
+          v.y += t * (Math.cos(a * 7) * 4 - 4 * t)
+          puffs.add(v, 0.19 + 0.15 * heat, i ? 0xff8a1a : 0xffed75, 1 - 3 * t, 2)
+        }
+      }
+    }
+  }
+  // Ember streaks leave the motor as the plane rolls. Smoke stays in
+  // world space so it separates from the aircraft even during the cut.
+  const engine = new T.Vector3()
+  function sputter(u) {
+    const history = u.soot
+    if (u.state.spin > 0) {
+      engine.set(0.06, -0.055, 0.14).applyMatrix4(u.obj.matrixWorld)
+      if (!history.length || now - history[0].born > 0.021)
+        history.unshift({ p: engine.clone(), born: now })
+      const flicker = 0.52 + 0.48 * Math.sin(now * 63)
+      illuminate(engine, 10 + flicker * 17, 0xff6109)
+      puffs.add(engine, 1 + flicker * 0.75, 0xff7218, 0.8, 1)
+    }
+    while (history.length && now - history.at(-1).born > 1.2) history.pop()
+    for (const { born, p } of history) {
+      const t = now - born,
+        s = born * 193
+      v.copy(p)
+      v.y += t * (1.13 + 0.52 * Math.sin(s))
+      v.x += Math.cos(s) * (0.12 + t * 0.76)
+      v.z += Math.sin(s) * (0.11 + t * 0.72)
+      puffs.add(v, 0.93 + t * 3.1, t < 0.034 ? 0x833012 : 0x1c1a23, 1.35 * (1 - t / 1.2) ** 1.25, 3)
+      if (t < 0.28) {
+        for (let k = 0; k < 3; k++) {
+          const age = t + k * 0.007
+          v.copy(p)
+          v.x += Math.sin(s * 3) * age * 6
+          v.y += age * (7 * Math.cos(s) - age * 16)
+          v.z += Math.cos(s * 2) * age * 7
+          puffs.add(v, 0.17 - k * 0.025, k ? 0xff6400 : 0xffef97, 1 - t / 0.28, 0)
+        }
+      }
     }
   }
   function splash(u) {
@@ -338,8 +455,34 @@ export function powerEffects(scene, camera, race, plane, others, motion) {
       }
       return
     }
+    sputter(u)
     const age = (now - u.hit) / 0.88
     if (age < 1) {
+      illuminate(u.obj.position, 56 * (1 - age) ** 3, u.color)
+      if (u.damage) {
+        for (let i = 0; i < 38; i++) {
+          const a = i * 2.4
+          const speed = 5.5 * (1 + 0.51 * Math.cos(i * 9))
+          for (let k = 0; k < 5; k++) {
+            const life = Math.max(0, age - k * 0.012)
+            const radius = 0.28 + life * speed
+            v.set(
+              Math.cos(a) * radius,
+              Math.sin(a) * radius - life * life * 5,
+              Math.sin(i) * radius * 0.7
+            ).add(u.obj.position)
+            puffs.add(
+              v,
+              0.055 + (1 - life) * 0.145,
+              k ? 0xff7908 : 0xffee86,
+              (1 - life) * (1 - k * 0.14),
+              0
+            )
+          }
+        }
+        puffs.add(u.obj.position, 4.3, 0xff8b14, clamp(1 - age * 4), 1)
+        return
+      }
       const radius = 1 + 4.8 * age
       for (let i = 0; i < 32; i++) {
         const a = (tau * i) / 32
@@ -361,7 +504,7 @@ export function powerEffects(scene, camera, race, plane, others, motion) {
               .add(u.obj.position)
             puffs.add(
               v,
-              j ? 0.57 : 1.78,
+              j ? 0.66 : 2.1,
               j ? 0xff5c22 : 0xffec80,
               (1 - t * t) * (1 - j * 0.08),
               j > 5 ? 2 : 0
@@ -372,8 +515,28 @@ export function powerEffects(scene, camera, race, plane, others, motion) {
   }
   return {
     react,
+    contact(progress, [forward, offset], deck) {
+      // Each wheel leaves a separate, short-lived puff in world space.
+      const age = (progress - 0.125) * 2.4
+      if (age > 0.98) return
+      plane.updateMatrixWorld()
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 18; i++) {
+          const t = age - i * 0.012
+          if (t < 0 || t > 0.76) continue
+          v.set(forward - t * 2.8, 0, side * (offset + 0.025 + t * 0.35)).applyMatrix4(plane.matrixWorld)
+          v.y = deck + 0.12 + t * (1 + 0.44 * Math.sin(i * 7))
+          v.x += Math.cos(i * 3) * (0.15 + t * 0.36)
+          puffs.add(v, 0.45 + 2.3 * t, 0xe1edff, 0.58 * (1 - t / 0.76), 3)
+        }
+      }
+    },
     draw(time) {
       now = time
+      light.intensity = 0
+      units.forEach((u) => {
+        u.hatch.visible = false
+      })
       for (const u of units) {
         u.cover(u.state, motion ? time : 0, motion ? clamp(1 - (time - u.flash) * 2.35) : 0)
         plume(u)

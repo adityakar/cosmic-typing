@@ -21,6 +21,9 @@ async (page) => {
   )
   await page.reload()
   await page.getByRole('button', { name: 'Hangar', exact: true }).waitFor()
+  await page.click('#laps')
+  await page.click('[data-laps="3"]')
+  check((await page.locator('#laps').innerText()) === '3 laps', 'laps chooser')
   await page.click('#mode')
   await press('ArrowDown')
   await press('Enter')
@@ -29,6 +32,9 @@ async (page) => {
   check((await page.locator('#mode').textContent()).includes('Racer'), 'class persistence')
   await page.click('#mode')
   await page.click('[data-mode=rookie]')
+  check((await page.locator('#laps').innerText()) === '3 laps', 'lap persistence')
+  await page.click('#laps')
+  await page.click('[data-laps="2"]')
   await page.click('#hangar')
   await page.waitForSelector('#turntable canvas')
   await page.click('#turntable .tabs button:last-child')
@@ -37,7 +43,7 @@ async (page) => {
   await press('Enter')
   await page.waitForSelector('#scene canvas')
   await page.waitForSelector('#target')
-  check((await prompt()) === 'sun', 'unexpected first prompt')
+  check((await prompt()) === 'launch', 'unexpected first prompt')
   await press('Escape')
   await page.route(
     '**/isle.glb',
@@ -58,6 +64,9 @@ async (page) => {
   )
   await page.waitForSelector('#scene canvas')
   await page.waitForSelector('#target')
+  check(await page.locator('#start').isVisible(), 'word not visible during countdown')
+  await page.keyboard.type('launch', { delay: 110 })
+  await page.waitForFunction(() => document.querySelector('#target')?.textContent === 'sun')
   await page.waitForFunction(
     () => document.querySelector('#announcer').textContent.includes('Type to launch'),
     null,
@@ -73,6 +82,11 @@ async (page) => {
   for (let level = 0; level < 3; level++) {
     await page.waitForSelector('#scene canvas')
     await page.waitForSelector('#target')
+    if (level > 0) {
+      await page.keyboard.type('launch', { delay: 180 })
+      await page.waitForFunction(() => document.querySelector('#start')?.hidden)
+    }
+    let landed = false
     let awards = 0,
       choices = 0
     const limit = Date.now() + 150000
@@ -89,10 +103,17 @@ async (page) => {
       }
       const fork = await page.locator('#second').count()
       const word = fork && choices++ % 2 ? await page.locator('#second').textContent() : await prompt()
+      if (word === 'land') {
+        landed = true
+        await page.keyboard.type(word, { delay: 225 })
+        await page.waitForSelector('#next')
+        break
+      }
       check(word.length > 0, 'no prompt')
       await page.keyboard.type(word, { delay: 178 })
     }
     await page.waitForSelector('#next')
+    check(landed, 'missing landing prompt')
     check(choices >= 1 && awards >= 1, 'no power-up collected')
     check(
       await page.locator('#next').evaluate((el) => el === document.activeElement),

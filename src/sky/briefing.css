@@ -298,3 +298,121 @@
     font-size: clamp(30px, 10vw, 60px);
   }
 }
+
+.setup,
+.lapChoices {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+}
+.setup {
+  margin-top: 1.8dvh;
+}
+#laps,
+.lapChoices button {
+  font: inherit;
+  color: white;
+  border: 2px solid #9adcff;
+  border-radius: 3em;
+  background: linear-gradient(#114d93, #051d4e);
+  box-shadow:
+    0 3px #031d4b,
+    inset 0 2px #a4e5ff63;
+  text-shadow: 0 1px #032361;
+}
+.setup #mode {
+  margin: 0;
+}
+#laps {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.36em 0.85em;
+  font-size: clamp(14px, 1.38vw, 24px);
+  white-space: nowrap;
+}
+.lapChoices button {
+  width: 1.9em;
+  aspect-ratio: 1;
+  font-size: clamp(18px, 5vw, 28px);
+}
+.lapChoices [aria-pressed='true'] {
+  color: #09235b;
+  background: linear-gradient(#fff791, #ffb716);
+  border-color: #fff199;
+  text-shadow: none;
+}
+#scene.highlight:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 3cqh #031633c7,
+    inset 0 -3cqh #031633c7;
+  animation: cutIn 0.18s ease-out;
+}
+@keyframes cutIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 700px) {
+  #laps {
+    font-size: 16px;
+    min-height: 38px;
+  }
+}
+@media (max-height: 480px) {
+  #laps {
+    font-size: 12px;
+    min-height: 26px;
+  }
+  .setup {
+    margin-top: 0.9dvh;
+  }
+}
+#scene.highlight #announcer {
+  top: 82%;
+  font-size: min(2.7cqh, 4vw);
+}
+#scene.highlight #chain {
+  visibility: hidden;
+}
+#scene.on-ground #announcer {
+  top: 25%;
+}
+#scene.on-grid #instructions {
+  grid-template-columns: auto auto;
+  align-items: center;
+}
+#scene.on-grid #words {
+  grid-area: 1/2;
+}
+#scene.on-grid #hint {
+  grid-column: 1/-1;
+}
+#scene.on-grid #start {
+  position: static;
+  translate: none;
+  grid-area: 1/1;
+  font-size: min(6cqh, 9vw);
+  color: white;
+  background: linear-gradient(#2265a8, #062355);
+  border: 0.055em solid #ffc733;
+  display: grid;
+  place-items: center;
+  width: 1.48em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0.065em #082359,
+    0 0.1em 0.34em #00275577;
+  -webkit-text-stroke: 0;
+}
+@media (max-height: 520px) {
+  #scene.on-grid #start {
+    font-size: 7cqh;
+  }
+}

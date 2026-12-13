@@ -1,4 +1,5 @@
-import * as T from 'three'
+import { vec3, mix, step, uv } from 'three/tsl'
+import * as T from 'three/webgpu'
 import { viewport, model, environment, aircraft, release } from './graphics.js'
 import { mesh } from './effects.js'
 import { pilots, paints, canFly, unlocked, routes } from './flight.js'
@@ -12,13 +13,11 @@ function workshop(scene) {
   const navy = metal(0x143259),
     gold = metal(0xffab17),
     aluminum = metal(0x9fbad0)
-  const glass = new T.ShaderMaterial({
-      vertexShader:
-        'varying vec2 u; void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'varying vec2 u;void main(){vec3 c=mix(vec3(.98,.95,.7),vec3(.12,.55,1.),pow(u.y,.7));c+=.14*step(.88,fract(u.x+u.y*.4));gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}'
-    }),
-    fluorescent = light(0xfff9ce),
+  const glass = new T.MeshBasicNodeMaterial()
+  glass.colorNode = mix(vec3(0.98, 0.95, 0.7), vec3(0.12, 0.55, 1), uv().y.pow(0.7)).add(
+    step(0.88, uv().x.add(uv().y.mul(0.4)).fract()).mul(0.14)
+  )
+  const fluorescent = light(0xfff9ce),
     floor = metal(0x3b6086)
   const unit = new T.BoxGeometry(1, 1, 1)
   function block(x, y, z, w, h, l, material) {
@@ -80,7 +79,7 @@ function workshop(scene) {
   }
 }
 
-export function hangar(panel, initial, best, prefs, change) {
+export async function hangar(panel, initial, best, prefs, change) {
   let { pilot, paint } = initial
   let viewing = false,
     dead = false,
@@ -242,9 +241,13 @@ export function hangar(panel, initial, best, prefs, change) {
       })
   )
   try {
-    frame = viewport(root, scene, camera, prefs.quality, () => {
+    frame = await viewport(root, scene, camera, prefs.quality, () => {
       fallback.hidden = false
     })
+    if (dead) {
+      frame.dispose()
+      return
+    }
     reflection = environment(frame.renderer, scene, target, frame.quality)
     scene.environmentIntensity = 0.6
     render(0)

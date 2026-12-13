@@ -1,4 +1,4 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
 
 const tau = Math.PI * 2
 const basic = (color) => new T.MeshBasicMaterial({ color })
@@ -102,6 +102,7 @@ export function trail(scene, side, wing) {
     })
   )
   ribbon.frustumCulled = false
+  ribbon.visible = false
   let length = 0,
     sampleAge = 0
   const color = new T.Color()
@@ -126,6 +127,7 @@ export function trail(scene, side, wing) {
         colors.setXYZW(i * 2 + k, color.r, color.g, color.b, (1 - t) ** 2 * (lit ? 1 : 0.6))
       }
     }
+    ribbon.visible = length > 1
     geo.setDrawRange(0, (length - 1) * 6)
     position.needsUpdate = colors.needsUpdate = true
   }

@@ -15,7 +15,7 @@ import {
   unlocked,
   routes,
   keyLetter,
-  records
+  raceRecord
 } from './flight.js'
 import { icon, stars } from './icons.js'
 import { canExpand, toggleDisplay, displayHelp } from './screen.js'
@@ -28,6 +28,8 @@ const home = $('home'),
 let id = 0
 let prefs = {
   mode: 'rookie',
+  laps: 2,
+  cinematic: true,
   quality: 'auto',
   sound: true,
   voice: true,
@@ -52,6 +54,8 @@ try {
       if (typeof prefs[key] === 'number' && value >= 0 && value <= 1 && typeof value === 'number')
         prefs[key] = value
     }
+    if (Number.isInteger(saved.prefs?.laps) && saved.prefs.laps >= 1 && saved.prefs.laps <= 5)
+      prefs.laps = saved.prefs.laps
     if (Object.hasOwn(classes, saved.prefs?.mode)) prefs.mode = saved.prefs.mode
     if (['auto', 'low', 'high', 'ultra'].includes(saved.prefs?.quality)) prefs.quality = saved.prefs.quality
     best = importRecords(saved)
@@ -161,7 +165,7 @@ function settings() {
     <p>Type the words to fly. Each letter adds thrust. Slow down for too long and a rescue balloon will take you back to a checkpoint.</p>
     <p>Beat the timer to pocket an item. Choose the first letter of either word at a fork. Longer words earn stronger powers. Press Space or tap the item to use it.</p>
     <p>Protect your lead with a shield or flares. A Star Rocket chases the pilot ahead. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
-    <p>Race two laps. A shield stops one hit. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
+    <p>Choose 1–5 laps. Type launch to start and land after the finish. A shield stops one hit. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
     <p>Use ← → to pick a course and Esc to pause.</p>
     </div>
     <div id="mix">
@@ -170,6 +174,7 @@ function settings() {
     <label>Music <input type="range" name="music" min="0" max="1" step="0.05"></label>
     <label>Sound effects <input type="range" name="effects" min="0" max="1" step="0.05"></label>
     <label>Pilot voices <input type="checkbox" name="voice"></label>
+    <label>Cinematic spinouts <input type="checkbox" name="cinematic"></label>
     <label>Reduce motion <input type="checkbox" name="reduce"></label>
     <label>On-screen keyboard <input type="checkbox" name="keys"></label>
     </div>
@@ -222,7 +227,8 @@ $('sound').onclick = () => {
 }
 window.addEventListener('keydown', (e) => {
   if (panel.open || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  if (home.hidden || e.target.closest('select') || (e.key === 'Enter' && e.target.closest('#mode'))) return
+  if (home.hidden || e.target.closest('select') || (e.key === 'Enter' && e.target.closest('#mode,#laps')))
+    return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault()
     select(id + (e.key === 'ArrowLeft' ? -1 : 1))
@@ -235,6 +241,42 @@ window.addEventListener('keydown', (e) => {
     $('play').click()
   }
 })
+function lapLabel() {
+  $('laps').firstElementChild.textContent = prefs.laps + ' ' + (prefs.laps === 1 ? 'lap' : 'laps')
+}
+lapLabel()
+$('laps').onclick = () => {
+  panel.innerHTML =
+    '<button class="round close" aria-label="Close">' +
+    icon('close') +
+    '</button><h2 id="heading">How many laps?</h2><div class="lapChoices">' +
+    [1, 2, 3, 4, 5]
+      .map(
+        (n) => '<button data-laps="' + n + '" aria-pressed="' + (n === prefs.laps) + '">' + n + '</button>'
+      )
+      .join('') +
+    '</div><p>Choose one for a quick flight or five for a marathon.</p>'
+  const buttons = [...panel.querySelectorAll('[data-laps]')]
+  buttons.forEach((b, i) => {
+    b.onclick = () => {
+      prefs.laps = i + 1
+      save()
+      lapLabel()
+      panel.close()
+      menuSound()
+      $('play').focus({ preventScroll: true })
+    }
+    b.onkeydown = (e) => {
+      if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+        e.preventDefault()
+        buttons[(i + (e.key === 'ArrowRight' ? 1 : 4)) % 5].focus()
+      }
+    }
+  })
+  panel.querySelector('.close').onclick = () => panel.close()
+  panel.showModal()
+  buttons[prefs.laps - 1].focus()
+}
 classPicker($('mode'), panel, prefs, () => {
   save()
   menuSound()
@@ -257,14 +299,17 @@ let previousTick = 0,
 async function launch() {
   cleanup()
   document.activeElement?.blur()
-  const current = (flight = new Race(id, prefs.mode, pilot, best[id]?.recent))
+  const current = (flight = new Race(id, prefs.mode, pilot, best[id]?.recent, {
+    laps: prefs.laps,
+    cinematic: prefs.cinematic && prefs.motion
+  }))
   home.hidden = true
   game.hidden = false
   instruments = makeHud(game, flight, prefs.keys, pilot, type, use)
   controls()
   audio.configure(prefs)
   audio.music(['soar', 'sunset', 'aurora'][id])
-  const intro = briefing(game, id, prefs.mode)
+  const intro = briefing(game, id, prefs.mode, flight.laps)
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   if (flight !== current) return
   const controller = (load = new AbortController())
@@ -315,7 +360,10 @@ async function launch() {
   if (current !== flight) return
   intro.close()
   previousTick = performance.now()
-  if (!flight.paused) audio.play('start')
+  if (!flight.paused) {
+    audio.play('start')
+    audio.say('launch')
+  }
   frame = requestAnimationFrame(tick)
 }
 function tick(now) {
@@ -328,7 +376,7 @@ function tick(now) {
     react()
     instruments.draw()
     world?.draw(dt)
-    audio.engine(flight.speed, flight.warning)
+    audio.engine(flight.speed, flight.warning, flight.boost > 0, !!flight.highlight)
     if (flight.done) {
       finish()
       return
@@ -339,7 +387,7 @@ function tick(now) {
   frame = requestAnimationFrame(tick)
 }
 function type(letter) {
-  if (!flight?.active) return
+  if (!flight?.active || $('loading')) return
   idle = 0
   flight.type(letter)
   react()
@@ -366,8 +414,26 @@ function react() {
       case 'word':
         audio.play('pass')
         break
+      case 'takeoff':
+        audio.play('lift')
+        break
+      case 'line':
+        storeFinish()
+        break
+      case 'approach':
+        audio.say('landing', true)
+        break
+      case 'touchdown':
+        audio.play('touchdown')
+        break
+      case 'highlight':
+        audio.play('rush')
+        break
+      case 'ignite':
+        if (value.source === pilot || value.target === pilot) audio.play('ignition')
+        break
       case 'go':
-        audio.say('launch')
+        notice(flight.phase === 'launch' ? 'Go! Finish launch!' : 'Go!', 0.65)
         break
       case 'offer':
         if (value === 2 && flight.bonusIndex === 1) audio.say('fork')
@@ -382,7 +448,7 @@ function react() {
         notice(items[value].name + '!')
         break
       case 'launch':
-        if (value.source === pilot) audio.play('launch')
+        if (value.source === pilot) audio.play('latch')
         if (value.target === pilot) audio.say('rocket', true)
         break
       case 'impact':
@@ -448,8 +514,8 @@ function react() {
         break
       case 'lap':
         audio.play('stars')
-        audio.say('lastlap')
-        notice('Final lap!', 2)
+        if (flight.lap === flight.laps) audio.say('lastlap')
+        notice(flight.lap === flight.laps ? 'Final lap!' : 'Lap ' + flight.lap, 2)
         break
     }
   }
@@ -476,8 +542,9 @@ function back() {
 function pause() {
   if (!flight || flight.done || panel.open) return
   flight.paused = true
+  flight.highlight = null
   audio.stop()
-  panel.innerHTML = `<h2 id="heading">Race paused</h2><p>${routes[id].name} · Lap ${flight.lap} of 2</p>
+  panel.innerHTML = `<h2 id="heading">Race paused</h2><p>${routes[id].name} · Lap ${flight.lap} of ${flight.laps}</p>
  <img class="pilot" src="/static/sky/${pilot}-front.webp" alt="">
  <p>Type to keep your lift. Finish a glowing word before the timer runs out, then press Space or tap the item to use it.</p>
  <button class="gold" id="resume">Resume</button><button class="blue" id="restart">Start over</button>
@@ -496,14 +563,19 @@ function resume() {
   audio.music(['soar', 'sunset', 'aurora'][id])
   document.activeElement?.blur()
 }
+function storeFinish() {
+  const score = flight.stats()
+  const old = best[id]
+  const previous = old?.byLaps?.[flight.laps] ?? (!old?.byLaps && flight.laps === 2 ? old : null)
+  flight.result = { score, newPaint: !unlocked(id + 1, best), isBest: score.wpm > (previous?.wpm ?? 0) }
+  best[id] = raceRecord(old, score, flight.laps)
+  save()
+}
 function finish() {
   audio.stop()
   audio.play('win')
-  const score = flight.stats()
-  const newPaint = !unlocked(id + 1, best)
-  const isBest = score.wpm > (best[id]?.wpm ?? 0)
-  best[id] = { ...records(best[id] || {}, score), recent: score.wpm }
-  save()
+  const { score, newPaint, isBest } = flight.result
+  const personal = best[id].byLaps[flight.laps]
   const current = flight
   let last = performance.now()
   function celebrate(now) {
@@ -524,7 +596,7 @@ function finish() {
       <h2 id="heading">${title}</h2>
       <div class="finalScore">${score.score.toLocaleString('en')} pts</div>
       <div class="score"><b>${score.wpm}<small>WPM</small></b><b>${score.accuracy}%<small>Accuracy</small></b><b>${flight.bestStreak}<small>Best streak</small></b></div>
-      <p>${isBest ? 'New speed record! ' : ''}${routes[id].name}<br>High score ${best[id].score} · ${best[id].wpm} WPM · Best accuracy ${best[id].accuracy}%</p>
+      <p>${isBest ? 'New speed record! ' : ''}${routes[id].name}<br>${flight.laps}-lap best · ${personal.score} pts · ${personal.wpm} WPM · ${personal.accuracy}%</p>
       ${newPaint && id > 0 ? '<p>' + pilots[id === 1 ? 'pip' : 'luna'].name + ' joined your hangar!</p>' : ''}
       ${newPaint ? `<button id="wear" aria-pressed="false">Unlocked! Fly in ${paints[id + 1].name}</button>` : ''}
       <button class="gold" id="next" autofocus>${id === 2 ? 'Choose a flight' : 'Next flight →'}</button>
@@ -552,7 +624,7 @@ function finish() {
       panel.showModal()
       if (prefs.motion) [0, 2, 4].forEach((n, i) => audio.note(n, i * 0.16))
     },
-    prefs.motion ? 1900 : 300
+    prefs.motion ? 650 : 300
   )
 }
 

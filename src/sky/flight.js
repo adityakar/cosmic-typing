@@ -71,6 +71,22 @@ export function importRecords(saved) {
     for (const key of ['stars', 'score', 'accuracy', 'wpm', 'recent']) {
       record[key] = saved.version === 2 && Number.isFinite(row[key]) ? row[key] : 0
     }
+    if (saved.version === 2 && row.byLaps) {
+      record.byLaps = {}
+      for (let n = 1; n <= 5; n++) {
+        const entry = row.byLaps[n]
+        if (entry && ['stars', 'score', 'accuracy', 'wpm'].every((k) => Number.isFinite(entry[k])))
+          record.byLaps[n] = records({}, entry)
+      }
+    }
     return record
   })
+}
+
+// Before lap selection, a stored race record always meant two laps.
+export function raceRecord(best = {}, stats, laps) {
+  const byLaps = { ...best?.byLaps }
+  if (!best?.byLaps && best?.stars) byLaps[2] = records({}, best)
+  byLaps[laps] = records(byLaps[laps] || {}, stats)
+  return { ...records(best || {}, stats), recent: stats.wpm, byLaps }
 }

@@ -4,7 +4,8 @@ import { Race, LAP, items, classes } from '../src/sky/race.js'
 
 function race(mode = 'rookie', course = 0) {
   const r = new Race(course, mode, 'fox')
-  r.advance(3)
+  r.advance(r.countdown)
+  if (r.phase === 'launch') for (const key of 'launch') r.type(key)
   return r
 }
 function word(r, index = 0) {
@@ -15,7 +16,8 @@ test('countdown, pause and an inactive tab do not spend a pickup clock', () => {
   const r = new Race(0, 'rookie', 'fox')
   r.type('s')
   assert.equal(r.hits, 0)
-  r.advance(3)
+  r.advance(r.countdown)
+  if (r.phase === 'launch') for (const key of 'launch') r.type(key)
   word(r)
   word(r)
   assert.equal(r.options.length, 2)
@@ -95,6 +97,10 @@ test('practice never stalls and does not race', () => {
 function drive(mode, wpm) {
   const r = race(mode)
   while (!r.done && r.time < 180) {
+    if (r.phase === 'rollout') {
+      r.advance(3)
+      break
+    }
     r.type(r.options.at(-1).word[r.offset])
     r.use()
     r.advance(12 / wpm)
@@ -157,7 +163,8 @@ test('rescuing the player never discards the remaining letters of a word', () =>
   assert.ok(r.recovering > 0)
   r.type('u')
   r.type('n')
-  r.advance(3)
+  r.advance(r.countdown)
+  if (r.phase === 'launch') for (const key of 'launch') r.type(key)
   assert.equal(r.words, 1)
   assert.ok(!r.waiting)
 })
@@ -201,7 +208,8 @@ test('a correct key during a nose dive gives an immediate recovery', () => {
 test('the three aircraft have distinct handling perks', () => {
   const pilots = ['fox', 'pip', 'luna'].map((name) => {
     const race = new Race(0, 'rookie', name)
-    race.advance(3)
+    race.advance(race.countdown)
+    for (const key of 'launch') race.type(key)
     race.held = 'boost'
     race.use()
     return race

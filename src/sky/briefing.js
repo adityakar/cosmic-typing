@@ -56,13 +56,13 @@ export function classPicker(trigger, panel, prefs, change) {
   }
 }
 
-export function briefing(game, id, mode) {
+export function briefing(game, id, mode, laps) {
   const card = document.createElement('div')
   card.id = 'loading'
   card.setAttribute('role', 'status')
   card.innerHTML = `<img alt="" src="/static/sky/grid.webp" fetchpriority="high">
  <div class="departure">
-   <strong>${classes[mode].name} · ${mode === 'practice' ? 'Solo flight' : '2 laps'}</strong>
+   <strong>${classes[mode].name} · ${laps + (laps === 1 ? ' lap' : ' laps')}</strong>
    <h2>${routes[id].name}</h2>
    <div class="runway"><i></i><b></b><b></b><b></b></div>
    <span>Preparing the airfield…</span>
