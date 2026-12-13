@@ -1,9 +1,48 @@
 import { icon } from './icons.js'
 import { canExpand, toggleDisplay } from './screen.js'
-import { pulse } from './pulse.js'
+import { pulse, warmPulse } from './pulse.js'
 
 export const commitSlide = (progress, travel, slideOnly = false) =>
   progress >= 0.8 || (!slideOnly && travel < 9)
+
+// Red and green encode the x and y offsets into the label. Generate the
+// field once, then move only the SVG image as the thumb slides.
+export const lensPower = (r) => 0.32 * Math.max(0, 1 - r ** 5)
+
+function glass(button, lens) {
+  const map = document.getElementById('curve')
+  const displace = button.querySelector('feDisplacementMap')
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const image = ctx.createImageData(128, 128)
+  for (let i = 0; i < 128 * 128; i++) {
+    const x = ((i % 128) - 63.5) / 64,
+      y = ((i >> 7) - 63.5) / 64
+    const power = lensPower(Math.hypot(x, y))
+    image.data[4 * i] = 127.5 - 150 * x * power
+    image.data[4 * i + 1] = 127.5 - 150 * y * power
+    image.data[4 * i + 3] = 255
+  }
+  ctx.putImageData(image, 0, 0)
+  map.setAttribute('href', canvas.toDataURL())
+  let raf
+  function align() {
+    const track = button.getBoundingClientRect()
+    const circle = lens.getBoundingClientRect()
+    map.setAttribute('x', circle.left - track.left - button.clientLeft)
+    map.setAttribute('y', circle.top - track.top - button.clientTop)
+    map.setAttribute('width', circle.width)
+    map.setAttribute('height', circle.height)
+    displace.setAttribute('scale', circle.width * 0.84)
+    if (button.isConnected && button.classList.contains('dragging')) raf = requestAnimationFrame(align)
+  }
+  button.addEventListener('pointerdown', () => {
+    cancelAnimationFrame(raf)
+    raf = requestAnimationFrame(align)
+  })
+}
 
 export function welcome(prefs, save, startAudio) {
   const $ = (id) => document.getElementById(id)
@@ -11,6 +50,12 @@ export function welcome(prefs, save, startAudio) {
   const button = $('slide')
   const mobile = matchMedia('(pointer: coarse)')
   const lens = button.querySelector('.lens')
+  try {
+    glass(button, lens)
+  } catch {
+    button.classList.add('plainLens')
+  }
+  if (prefs.motion) warmPulse()
   const sound = $('welcomeSound')
   const full = $('welcomeFull')
   const installed =

@@ -30,12 +30,19 @@
     <div class="departureGate">
       <img class="crest" src="/static/sky/logo.webp" alt="Sky Sprint">
       <button id="slide" aria-label="Start Sky Sprint" aria-describedby="slideHelp">
-        <span class="streak"></span>
+        <svg class="lensMap" width="0" height="0" aria-hidden="true">
+          <defs><filter id="bend" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+            <feFlood flood-color="#808080" result="flat"/>
+            <feImage id="curve" result="lens"/>
+            <feComposite in="lens" in2="flat" operator="over" result="field"/>
+            <feDisplacementMap in="SourceGraphic" in2="field" xChannelSelector="R" yChannelSelector="G" scale="0"/>
+          </filter></defs>
+        </svg>
         <span class="slideText">Slide to start</span>
         <svg class="chevrons" viewBox="0 0 34 30" aria-hidden="true"><path d="m4 4 10 11L4 26m13-22 10 11-10 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span class="lens"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 17h6L16 3h5l-4 14h12l5-6h3l-2 9 2 9h-3l-5-6H17l4 14h-5L8 23H2Q-4 20 2 17Z" transform="translate(40 0) scale(-1 1)"/></svg></span>
+        <span class="lens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6" fill="none"/></svg></span>
       </button>
-      <div id="slideHelp"><span>Click or press Enter</span><span>Slide the plane all the way</span></div>
+      <div id="slideHelp"><span>Click or press Enter</span><span>Slide all the way to the right</span></div>
       <div class="switches">
         <button id="welcomeSound" aria-pressed="true"><span></span>Sound<i></i></button>
         <button id="welcomeFull" aria-pressed="true"><span></span>Full screen<i></i></button>

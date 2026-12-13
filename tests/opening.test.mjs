@@ -55,3 +55,11 @@ test('a tap or committed slide starts, a partial or reversed drag stays put', as
   assert.ok(!commitSlide(0.62, 140))
   assert.ok(!commitSlide(0, 72))
 })
+
+test('the glass enlarges the label, with stronger bending at the rim and no displacement outside', async () => {
+  const { lensPower } = await import('../src/sky/welcome.js')
+  assert.ok(lensPower(0) > 0)
+  assert.ok(0.82 * lensPower(0.82) > 0.2 * lensPower(0.2))
+  assert.equal(lensPower(1), 0)
+  assert.equal(lensPower(1.1), 0)
+})
