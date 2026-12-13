@@ -168,28 +168,6 @@ export function particles(scene) {
   }
 }
 
-// Fade a thin glass shell toward its center to keep the pilot readable.
-export function shield(plane) {
-  const glass = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    vertexShader: `
-      varying float rim;
-      void main(){
-        vec4 p = modelViewMatrix * vec4(position, 1.);
-        rim = 1. - max(0.,dot(normalize(normalMatrix*normal),normalize(-p.xyz)));
-        gl_Position = projectionMatrix * p;
-      }`,
-    fragmentShader: `
-      varying float rim;
-      void main(){gl_FragColor=vec4(.15,.85,1.,.04+.9*pow(rim,3.));}`
-  })
-  const bubble = mesh(plane, new T.SphereGeometry(0.74, 40, 24), glass)
-  bubble.scale.set(0.9, 0.58, 1)
-  return bubble
-}
-
 export function slipstream(scene) {
   const n = 150
   const data = new T.BufferAttribute(new Float32Array(n * 6), 3)

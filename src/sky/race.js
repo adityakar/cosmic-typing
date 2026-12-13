@@ -10,40 +10,50 @@ export const classes = {
 
 export const items = {
   boost: { name: 'Boost', power: 1, description: 'A burst of speed' },
-  shield: { name: 'Shield', power: 1, description: 'Block a gust' },
+  shield: { name: 'Shield', power: 1, description: 'Block one hit' },
+  flares: { name: 'Flares', power: 1, description: 'Divert a rocket' },
+  rocket: { name: 'Star Rocket', power: 2, description: 'Chase the next rival' },
   gust: { name: 'Gust', power: 1, description: 'Spin one rival' },
   cyclone: { name: 'Cyclone', power: 2, description: 'Spin both rivals' },
   comet: { name: 'Comet', power: 2, description: 'Long boost + shield' },
   freeze: { name: 'Frost', power: 2, description: 'Slow both rivals' }
 }
 
-const forks = [
+const zip = ['zip', 'boost'],
+  comet = ['comet', 'comet'],
+  guard = ['guard', 'shield']
+const flare = ['flare', 'flares'],
+  rocket = ['rocket', 'rocket'],
+  gust = ['puff', 'gust']
+const cyclone = ['cyclone', 'cyclone'],
+  frost = ['freeze', 'freeze']
+
+// Cycle position-specific offers so a string of unlucky rolls can't deny a defense.
+// Index zero is the solo practice pool. Choices share a clock and distinct initials.
+const decks = [
   [
-    ['zip', 'boost'],
-    ['comet', 'comet']
+    [zip, comet],
+    [['jet', 'boost']],
+    [
+      ['dash', 'boost'],
+      ['rainbow', 'comet']
+    ]
   ],
   [
-    ['safe', 'shield'],
-    ['freeze', 'freeze']
+    [guard, ['rainbow', 'comet']],
+    [flare],
+    [zip, ['rainbow', 'comet']],
+    [flare, ['comets', 'comet']],
+    [guard],
+    [gust, cyclone]
   ],
-  [
-    ['puff', 'gust'],
-    ['cyclone', 'cyclone']
-  ],
-  [
-    ['dash', 'boost'],
-    ['blizzard', 'freeze']
-  ],
-  [
-    ['guard', 'shield'],
-    ['rainbow', 'comet']
-  ]
+  [[zip, rocket], [guard], [flare, ['comets', 'comet']], [gust, frost], [rocket], [zip, cyclone]],
+  [[zip, rocket], [gust], [['dash', 'boost'], frost], [gust, cyclone], [rocket], [guard, rocket]]
 ]
-const single = [
-  ['gust', 'gust'],
-  ['jet', 'boost'],
-  ['bubble', 'shield']
-]
+export function offer(position, index) {
+  const deck = decks[position]
+  return deck[index % deck.length]
+}
 const sets = [
   'air fox cat jet hop sky red sun hot map run bee fun sea fly fin owl',
   'kite bird wind peak blue rain hill soar mist wing arch moon plum sand',
@@ -82,6 +92,10 @@ export class Race {
   dirty = false
   hint = false
   held = null
+  shots = []
+  attacks = 0
+  flares = 0
+  immune = 0
   incoming = 0
   shield = 0
   boost = 0
@@ -98,6 +112,7 @@ export class Race {
     this.id = id
     this.mode = mode
     this.pilot = pilot
+    this.key = pilot
     this.rescueTime = pilot === 'fox' ? 1.85 : 2.4
     this.practice = mode === 'practice'
     const base = classes[mode].pace
@@ -115,6 +130,9 @@ export class Race {
             freeze: 0,
             boost: 0,
             shield: 0,
+            flares: 0,
+            immune: 0,
+            counter: null,
             nextMove: 9 + i * 6,
             move: 0,
             finished: false
@@ -151,10 +169,7 @@ export class Race {
     const interval = this.id === 2 ? 4 : 3
     if (!this.held && this.words % interval === interval - 1) {
       const i = this.bonusIndex++
-      const pair =
-        i % 3 === 1
-          ? [single[Math.floor(i / 3) % single.length]]
-          : forks[(i - Math.floor((i + 1) / 3)) % forks.length]
+      const pair = offer(this.practice ? 0 : this.place, i)
       this.options = pair.map(([word, item], j) => ({
         word,
         item,
@@ -183,6 +198,7 @@ export class Race {
     if (!this.active) return
     const selected = this.options.find((o) => o.word[this.offset] === key)
     if (!selected) {
+      if (this.threat?.dodge) this.threat.dodge = 3
       this.misses++
       this.streak = 0
       this.dirty = true
@@ -203,6 +219,10 @@ export class Race {
       this.emit('saved')
     }
     this.warning = false
+    if (this.threat?.dodge && --this.threat.dodge === 0) {
+      this.dodgeLap = this.lap
+      this.protect(this, 'flares')
+    }
     this.hits++
     this.power = Math.min(1.32, this.power + 12 / (2.65 * this.pace))
     this.emit('hit', this.offset)
@@ -237,23 +257,118 @@ export class Race {
     this.next()
   }
 
+  get threat() {
+    return this.shots.find((shot) => shot.target === this.pilot)
+  }
+
+  get racers() {
+    return [this, ...this.rivals]
+  }
+
+  aheadOf(source) {
+    return this.racers
+      .filter((r) => r.distance > source.distance && !r.finished && !r.done)
+      .sort((a, b) => a.distance - b.distance)
+  }
+
+  protect(racer, item) {
+    if (item === 'flares') {
+      racer.flares = 8
+      this.emit('flares', racer.key)
+    } else racer.shield = item === 'comet' ? 7 : racer === this ? 14 : 4
+  }
+
+  fire(source, target) {
+    if (
+      !target ||
+      target.finished ||
+      target.done ||
+      target.immune > 0 ||
+      target.recovering ||
+      target.waiting ||
+      target.distance > 2 * LAP - 75 ||
+      target.distance <= source.distance ||
+      this.shots.some((s) => s.target === target.key)
+    )
+      return false
+    if (target === this && (this.incoming || this.attacks >= 2)) return false
+    const duration = target === this ? 3.2 : 1.3
+    const shot = { source: source.key, target: target.key, duration, left: duration }
+    this.shots.push(shot)
+    if (target === this) {
+      this.attacks++
+      // One emergency dodge per lap if the inventory has no defensive power.
+      if (
+        this.shield <= duration &&
+        !this.flares &&
+        !['shield', 'flares', 'comet'].includes(this.held) &&
+        this.dodgeLap !== this.lap
+      )
+        shot.dodge = 3
+    }
+    this.emit('launch', shot)
+    return true
+  }
+
+  impact(target, kind) {
+    if (target.finished || target.done || target.immune > 0 || target.recovering || target.waiting) return
+    const data = { target: target.key, kind }
+    if (kind === 'rocket' && target.flares > 0) {
+      target.flares = 0
+      target.immune = 2
+      this.emit('decoy', data)
+      return
+    }
+    if (target.shield) {
+      target.shield = 0
+      target.immune = 1.5
+      this.emit('absorb', data)
+      if (target === this) this.emit('block', kind)
+      return
+    }
+    if (kind === 'freeze') target.freeze = 4
+    else if (target === this) {
+      this.spin = this.pilot === 'luna' ? 0.58 : 1.15
+      this.emit('tumble', kind)
+    } else target.spin = kind === 'cyclone' ? 2.5 : 1.85
+    target.immune = target === this ? 5 : 2.6
+    this.emit('impact', data)
+  }
+
+  advanceShots() {
+    for (const racer of this.racers) {
+      racer.immune = Math.max(0, racer.immune - step)
+      racer.flares = Math.max(0, racer.flares - step)
+    }
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const shot = this.shots[i]
+      const target = this.racers.find((r) => r.key === shot.target)
+      shot.left -= step
+      if (target !== this && target.counter && shot.left < 0.65 && !target.shield && !target.flares) {
+        this.protect(target, target.counter)
+        target.counter = null
+      }
+      if (shot.left > 0 && !target.finished && !target.flares) continue
+      this.shots.splice(i, 1)
+      this.impact(target, 'rocket')
+    }
+  }
+
   use() {
     if (!this.active || !this.held || this.recovering) return false
-    const item = this.held
+    let item = this.held
     this.held = null
+    if (item === 'rocket' && !this.fire(this, this.aheadOf(this)[0])) item = 'boost'
+    const attack = ['gust', 'freeze', 'cyclone'].includes(item)
+    const targets = attack
+      ? this.rivals.filter((r) => !r.finished && !r.immune).sort((a, b) => b.distance - a.distance)
+      : []
+    if (attack && !targets.length) item = 'boost'
+    this.emit('use', item)
     if (item === 'boost' || item === 'comet')
       this.boost = (item === 'comet' ? 5.5 : 3.2) + (this.pilot === 'pip' ? 0.9 : 0)
-    if (item === 'shield' || item === 'comet') this.shield = item === 'comet' ? 7 : 14
-    if (item === 'gust' || item === 'freeze' || item === 'cyclone') {
-      const targets = this.rivals.filter((r) => !r.finished).sort((a, b) => b.distance - a.distance)
-      if (!targets.length) this.boost = 2
-      for (const r of item === 'gust' ? targets.slice(0, 1) : targets) {
-        if (r.shield) r.shield = 0
-        else if (item === 'freeze') r.freeze = 4
-        else r.spin = item === 'gust' ? 1.85 : 2.5
-      }
-    }
-    this.emit('use', item)
+    if (['shield', 'comet', 'flares'].includes(item)) this.protect(this, item)
+    for (const r of item === 'gust' ? targets.slice(0, 1) : targets) this.impact(r, item)
     return true
   }
 
@@ -280,6 +395,7 @@ export class Race {
     }
     for (const key of ['boost', 'spin', 'shield']) this[key] = Math.max(0, this[key] - step)
     this.cruise = damp(this.cruise, this.speed, 0.42)
+    this.advanceShots()
     this.moveRivals()
     const idle = this.time - this.lastHit
     if (this.recovering > 0) {
@@ -323,6 +439,7 @@ export class Race {
     if (this.lap !== previous) this.emit('lap')
     if (this.distance >= LAP * 2) {
       this.done = true
+      this.shots.length = 0
       this.emit('finish')
     }
   }
@@ -331,26 +448,36 @@ export class Race {
     if (this.incoming > 0) {
       this.incoming = Math.max(0, this.incoming - step)
       if (!this.incoming) {
-        if (this.shield) {
-          this.shield = 0
-          this.emit('block')
-        } else {
-          this.spin = this.pilot === 'luna' ? 0.58 : 1.15
-          this.emit('tumble')
-        }
+        this.impact(this, 'gust')
       }
     }
     this.rivals.forEach((r, i) => {
       if (r.finished) return
       for (const key of ['spin', 'boost', 'shield', 'freeze']) r[key] = Math.max(0, r[key] - step)
       if (this.time >= r.nextMove) {
+        const ahead = this.aheadOf(r)
         const move = (r.move++ + i) % 3
         r.nextMove += this.mode === 'ace' ? 9 : 14
-        if (move === 0) r.boost = 2.35
-        else if (move === 1 && Math.abs(r.distance - this.distance) < 110 && !this.incoming) {
+        if (!ahead.length) {
+          if (move === 0) r.boost = 2.35
+          else if (move === 1) r.counter = 'flares'
+          else this.protect(r, 'shield')
+        } else if (move === 1 || (move === 2 && ahead.length === 2)) {
+          if (!this.fire(r, ahead[0])) r.boost = 2.35
+        } else if (
+          move === 2 &&
+          ahead[0] === this &&
+          this.distance - r.distance < 110 &&
+          !this.incoming &&
+          !this.threat &&
+          !this.immune &&
+          !this.waiting &&
+          !this.recovering &&
+          this.distance < 2 * LAP - 75
+        ) {
           this.incoming = 2.4
           this.emit('attack', r.key)
-        } else r.shield = 4
+        } else r.boost = 2.35
       }
       const turn = Math.sin((r.distance / LAP) * 8 * Math.PI + i * 2)
       // Hold a pack on lap one. Release the pace assist before the last bends.

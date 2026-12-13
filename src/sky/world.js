@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { gust, balloon, particles, star, trail, shield, slipstream } from './effects.js'
+import { gust, balloon, particles, star, trail, slipstream } from './effects.js'
 import { aircraft, model, environment, viewport, release } from './graphics.js'
+import { powerEffects } from './power-effects.js'
 import { atmosphere } from './atmosphere.js'
 import { coursePath, buildCourse, routeMap } from './track.js'
 
@@ -9,13 +10,42 @@ const idForLand = (art) =>
 const tau = Math.PI * 2
 const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1)
 
-export async function createWorld(root, race, art, motion, pilot, paint, quality, signal, onLost) {
+export async function createWorld(
+  root,
+  race,
+  art,
+  motion,
+  pilot,
+  paint,
+  quality,
+  signal,
+  onLost,
+  progress
+) {
+  const total = 2 + idForLand(art).length + race.rivals.length
+  let ready = 0
+  const track = async (promise) => {
+    const asset = await promise
+    progress?.((++ready / total) * 0.86)
+    return asset
+  }
   const [player, land, scenery, ...others] = await Promise.all([
-    aircraft(pilot, paint),
-    model(art),
-    Promise.all(idForLand(art).map(model)),
-    ...race.rivals.map((r) => aircraft(r.key))
+    track(aircraft(pilot, paint)),
+    track(model(art)),
+    Promise.all(idForLand(art).map((name) => track(model(name)))),
+    ...race.rivals.map((r) => track(aircraft(r.key)))
   ])
+  if (signal.aborted) return
+  if (!document.hidden)
+    await new Promise((resolve) => {
+      const timeout = setTimeout(resolve, 100)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          clearTimeout(timeout)
+          resolve()
+        })
+      )
+    })
   if (signal.aborted) return
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(58, 1, 0.15, 1020)
@@ -49,7 +79,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   scene.add(plane)
   const twins = [plane.clone(), plane.clone()]
   scene.add(...twins)
-  const bubble = shield(plane)
+  const fx = powerEffects(scene, camera, race, plane, others, motion)
   const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[
     pilot
   ]
@@ -63,7 +93,6 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   scene.add(prize, rescue)
   others.forEach((r) => {
     scene.add(r.obj)
-    r.bubble = shield(r.obj)
   })
   let time = 0,
     passing = -4,
@@ -79,6 +108,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     finishTime = 0
   const sunOffset = new T.Vector3(-85, 88, -55)
   function react(name, value) {
+    fx.react(name, value)
     if (name === 'word' || name === 'earned') passing = time
     if (name === 'finish') {
       finishTime = time
@@ -91,7 +121,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       rolls = name === 'roll' ? 2 : 1
       rollStart = time
     }
-    if (name === 'use') discharge = time
+    if (name === 'use' && value === 'comet') discharge = time
     if (name === 'use' && ['gust', 'freeze', 'cyclone'].includes(value)) {
       waveAt = time
       waveKind = value
@@ -127,7 +157,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     player.spin?.(rotor)
     chart?.()
     wave(motion ? time - waveAt : 4, waveKind, d, path)
-    bubble.visible = !!race.shield
+
     rescue.visible = !!race.recovering || race.waiting
     rescue.position.copy(plane.position)
     rescue.position.y += 3.6
@@ -147,7 +177,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       o.scale.setScalar(1.5 * scale)
       o.quaternion.copy(plane.quaternion)
     })
-    others.forEach(({ obj, spin, bubble }, i) => {
+    others.forEach(({ obj, spin }, i) => {
       const r = race.rivals[i]
       const s = r.distance
       obj.visible = !r.finished && Math.abs(d - s) < 210
@@ -155,7 +185,6 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       obj.scale.setScalar(3.25 * scale)
       orient(obj, s, path.bank(s) + (motion ? r.spin * 4 : 0), 0.06)
       spin?.(time)
-      bubble.visible = !!(r.shield || r.freeze)
     })
     const follow = path.at(d - 9.6, side * 0.38, 4.1 + height * 0.69)
     const target = path.at(d + 12, side * 0.46, 1.05 + height * 0.46)
@@ -177,6 +206,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     spray(motion ? time - Math.max(discharge, passing) : 4, time - discharge < 1.45)
     if (motion && !takeoff)
       trails.forEach((update) => update(plane, dt, speed, race.streak >= 3 || boost, time))
+    fx.draw(time)
     renderer.render(scene, camera)
   }
   function dispose() {

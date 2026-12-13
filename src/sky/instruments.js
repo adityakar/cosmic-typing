@@ -6,6 +6,9 @@ const $ = (id) => document.getElementById(id)
 const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
 const names = ['1st', '2nd', '3rd']
 const paths = {
+  rocket: 'M12 1l3 6 7 1-5 5 1.5 7-6.5-3-6.5 3L7 13 2 8l7-1zm-7 14-5 5 5-2zm7 4-3 5 5-4zm6-3-1 4 6-2z',
+  flares:
+    'M12 0l1.6 5 4.5 1.6-4.5 1.5L12 13l-1.6-4.9L6 6.6 10.4 5zM4 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1zm16-1 1 3 3 1-3 1-1 3-1-3-3-1 3-1zm-9 7h2v10h-2zm-6 2 1-1 4 6-1 1zm14 0-1-1-4 6 1 1z',
   boost: 'M2 4h6l6 8-6 8H2l6-8z M12 4h5l6 8-6 8h-5l6-8z',
   shield: 'M12 1L2 5v6c0 6 5 10 10 12 5-2 10-6 10-12V5ZM12 5v14c-4-2-6.5-5-6.5-9V7Z',
   gust: 'M1 7h12q4-1 1-3l-2 1-2-2Q15-2 18 4q2 6-5 6H1Zm4 5h14q3-1 1-3l2-2q5 7-3 8H5Zm-4 5h12q7 5 0 6l-2-2q4 0 1-1H1Z',
@@ -31,7 +34,7 @@ export function instruments(game, race, keys, pilot, send, use) {
    <div id="announcer" role="status"></div>
    <div id="dial"><span><b>0</b> km/h</span><small>LIFT</small><i></i></div>
    <div id="chain"></div>
-   <button id="item" disabled></button>
+   <button id="item" aria-live="polite" disabled></button>
    <div id="start" role="status">Warming up…</div>
  </div>
  <div id="deck" ${keys ? '' : 'hidden'}>${rows.map((row) => '<div>' + [...row].map((k) => '<button data-key="' + k + '">' + k + '</button>').join('') + '</div>').join('')}</div>`
@@ -71,6 +74,8 @@ export function instruments(game, race, keys, pilot, send, use) {
       race.lane !== 0,
       available,
       !!race.shield,
+      !!race.flares,
+      !!race.recovering,
       !!race.boost
     ].join('/')
     if (prev === key) return
@@ -109,19 +114,31 @@ export function instruments(game, race, keys, pilot, send, use) {
       : ''
     $('chain').textContent = streak >= 2 ? streak + '× streak' : ''
     $('timer').hidden = !available
-    $('item').disabled = !held
-    $('item').innerHTML = held
-      ? emblem(held) +
-        '<span>' +
-        items[held].name +
-        '<small>' +
-        (keys ? 'Tap to use' : 'Space') +
-        '</small></span>'
-      : race.shield
-        ? 'Shield on'
-        : race.boost
-          ? 'Boost!'
-          : 'No item'
+    const item = $('item')
+    // Avoid restarting the ready animation on every letter.
+    if (item.dataset.power !== (held || '')) {
+      item.dataset.power = held || ''
+      item.innerHTML = held
+        ? '<b class="token">' +
+          emblem(held) +
+          '</b><span><strong>READY!</strong>' +
+          items[held].name +
+          '<small>' +
+          (keys ? 'Tap to use' : 'Press Space') +
+          '</small></span>'
+        : ''
+    }
+    item.disabled = !held || !!race.recovering
+    if (!held) {
+      const status = race.flares
+        ? 'Flares active'
+        : race.shield
+          ? 'Shield on'
+          : race.boost
+            ? 'Boost!'
+            : 'No item'
+      if (item.textContent !== status) item.textContent = status
+    }
     $('deck')
       .querySelectorAll('button')
       .forEach((b) =>
@@ -148,19 +165,35 @@ export function instruments(game, race, keys, pilot, send, use) {
     $('course').firstElementChild.style.width = (r.distance * 50) / LAP + '%'
     if (r.duration)
       $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
+    const incoming = r.threat
+    const counter =
+      incoming && r.shield > incoming.left
+        ? 'Shield on'
+        : r.flares
+          ? 'Flares active'
+          : ['shield', 'flares', 'comet'].includes(r.held)
+            ? keys
+              ? 'Tap item!'
+              : 'Space!'
+            : incoming?.dodge
+              ? 'Type ' + incoming.dodge + ' clean'
+              : 'Brace!'
     const text = r.done
       ? 'Finish!'
       : r.recovering
         ? 'Rescue balloon!'
         : r.waiting
           ? 'Type to launch'
-          : r.warning
-            ? 'Losing lift • Type!'
-            : r.incoming
-              ? 'Incoming gust!'
-              : r.time < until
-                ? message
-                : ''
+          : incoming
+            ? 'Rocket! ' + Math.ceil(incoming.left) + ' · ' + counter
+            : r.warning
+              ? 'Losing lift • Type!'
+              : r.incoming
+                ? 'Incoming gust!'
+                : r.time < until
+                  ? message
+                  : ''
+    $('announcer').classList.toggle('alert', !!incoming)
     if ($('announcer').textContent !== text) $('announcer').textContent = text
   }
   return { draw, notice }

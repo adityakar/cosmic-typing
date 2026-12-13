@@ -20,6 +20,15 @@ async (page) => {
     'Use a fresh browser profile for this test'
   )
   await page.reload()
+  await page.getByRole('button', { name: 'Hangar', exact: true }).waitFor()
+  await page.click('#mode')
+  await press('ArrowDown')
+  await press('Enter')
+  check((await page.locator('#mode').textContent()).includes('Racer'), 'class selection')
+  await page.reload()
+  check((await page.locator('#mode').textContent()).includes('Racer'), 'class persistence')
+  await page.click('#mode')
+  await page.click('[data-mode=rookie]')
   await page.click('#hangar')
   await page.waitForSelector('#turntable canvas')
   await page.click('#turntable .tabs button:last-child')
@@ -30,7 +39,23 @@ async (page) => {
   await page.waitForSelector('#target')
   check((await prompt()) === 'sun', 'unexpected first prompt')
   await press('Escape')
+  await page.route(
+    '**/isle.glb',
+    async (route) => {
+      await page.waitForTimeout(650)
+      await route.continue()
+    },
+    { times: 1 }
+  )
   await page.click('#restart')
+  await page.waitForSelector('#loading img', { state: 'visible', timeout: 3000 })
+  check(
+    await page
+      .locator('#loading')
+      .innerText()
+      .then((t) => t.includes('Breezy Isles')),
+    'loading scene'
+  )
   await page.waitForSelector('#scene canvas')
   await page.waitForSelector('#target')
   await page.waitForFunction(
@@ -57,7 +82,9 @@ async (page) => {
         break
       }
       if (await page.locator('#item').isEnabled()) {
+        check((await page.locator('#item').innerText()).includes('READY!'), 'missing ready indicator')
         await press('Space')
+        check(await page.locator('#item').isDisabled(), 'item was not spent')
         awards++
       }
       const fork = await page.locator('#second').count()

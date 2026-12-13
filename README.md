@@ -13,13 +13,17 @@ A 3D air race controlled by typing. Choose a course with the arrow keys, choose 
 | Pickup | Effect |
 | --- | --- |
 | Boost | Accelerate for a short time |
-| Shield | Block one incoming gust |
+| Shield | Block one hit |
+| Star Rocket | Chase the next rival ahead and briefly spin them out |
+| Flares | Divert an incoming Star Rocket |
 | Gust | Spin the leading rival |
 | Comet | Gain a longer boost and protection |
 | Cyclone | Spin both rivals |
 | Frost | Slow both rivals |
 
-You carry one item at a time. In Practice, offensive powers become boosts.
+You carry one item at a time. Look for the gold **READY!** button. Press Space or tap the button when you want to use it. Trailing pilots see more attacks. Leaders see more shields and flares. If there’s nobody eligible to chase, the Star Rocket turns into a Boost. Practice offers speed items only.
+
+Listen for the rocket warning. Use a shield, Comet or flares before the countdown ends. Once each lap, a player with no protection can earn an emergency dodge by typing three clean letters during the warning. You can keep typing during a spin.
 
 ## Courses and rewards
 
@@ -29,7 +33,7 @@ You carry one item at a time. In Practice, offensive powers become boosts.
 | Sunset Canyon | A winding river between red mesas and longer words | Pip, Blue Bolt and Sunbeam paint |
 | Aurora Peaks | Fly an air show with typed branches, repeat and forever | Luna, Moon Glider and Nebula Violet paint |
 
-The plane icon opens the hangar. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts and Luna recovers faster from gusts.
+Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts and Luna recovers faster from gusts.
 
 The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 

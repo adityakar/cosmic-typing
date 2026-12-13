@@ -2,6 +2,8 @@ import '@fontsource/fredoka/latin-700.css'
 import '@fontsource/nunito/latin-900.css'
 import './style.css'
 import './race.css'
+import './briefing.css'
+import { classPicker, briefing } from './briefing.js'
 import { Race, items, classes } from './race.js'
 import { instruments as makeHud } from './instruments.js'
 import {
@@ -158,7 +160,8 @@ function settings() {
     <img class="pilot" src="/static/sky/fox-front.webp" alt="">
     <p>Type the words to fly. Each letter adds thrust. Slow down for too long and a rescue balloon will take you back to a checkpoint.</p>
     <p>Beat the timer to pocket an item. Choose the first letter of either word at a fork. Longer words earn stronger powers. Press Space or tap the item to use it.</p>
-    <p>Race two laps. A shield stops an incoming gust. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
+    <p>Protect your lead with a shield or flares. A Star Rocket chases the pilot ahead. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
+    <p>Race two laps. A shield stops one hit. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
     <p>Use ← → to pick a course and Esc to pause.</p>
     </div>
     <div id="mix">
@@ -219,7 +222,7 @@ $('sound').onclick = () => {
 }
 window.addEventListener('keydown', (e) => {
   if (panel.open || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  if (home.hidden || e.target.closest('select')) return
+  if (home.hidden || e.target.closest('select') || (e.key === 'Enter' && e.target.closest('#mode'))) return
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault()
     select(id + (e.key === 'ArrowLeft' ? -1 : 1))
@@ -232,12 +235,10 @@ window.addEventListener('keydown', (e) => {
     $('play').click()
   }
 })
-$('mode').value = prefs.mode
-$('mode').onchange = () => {
-  prefs.mode = $('mode').value
+classPicker($('mode'), panel, prefs, () => {
   save()
-  $('mode').blur()
-}
+  menuSound()
+})
 menu()
 
 const audio = new AudioTrack()
@@ -263,6 +264,9 @@ async function launch() {
   controls()
   audio.configure(prefs)
   audio.music(['soar', 'sunset', 'aurora'][id])
+  const intro = briefing(game, id, prefs.mode)
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  if (flight !== current) return
   const controller = (load = new AbortController())
   const fallback = $('standby')
   function lost() {
@@ -273,7 +277,13 @@ async function launch() {
   }
   const timer = setTimeout(() => controller.abort(), 14000)
   try {
-    const { createWorld } = await import('./world.js')
+    const module = await Promise.race([
+      import('./world.js'),
+      new Promise((resolve) =>
+        controller.signal.addEventListener('abort', () => resolve(null), { once: true })
+      )
+    ])
+    const createWorld = module?.createWorld
     if (!controller.signal.aborted) {
       const next = await Promise.race([
         createWorld(
@@ -285,7 +295,8 @@ async function launch() {
           paint,
           prefs.quality,
           controller.signal,
-          lost
+          lost,
+          intro.progress
         ),
         new Promise((resolve) =>
           controller.signal.addEventListener('abort', () => resolve(null), { once: true })
@@ -302,6 +313,7 @@ async function launch() {
     clearTimeout(timer)
   }
   if (current !== flight) return
+  intro.close()
   previousTick = performance.now()
   if (!flight.paused) audio.play('start')
   frame = requestAnimationFrame(tick)
@@ -340,6 +352,7 @@ function use() {
   }
 }
 function react() {
+  const feedback = []
   for (const { name, value } of flight.events) {
     world?.react(name, value)
     const notice = instruments.notice
@@ -365,10 +378,36 @@ function react() {
         notice(items[value].name + ' ready!')
         break
       case 'use':
-        audio.play(
-          value === 'shield' ? 'shield' : value === 'comet' || value === 'boost' ? 'turbo' : 'gust'
-        )
+        if (value !== 'rocket' && value !== 'flares') audio.play(value === 'freeze' ? 'frost' : value)
         notice(items[value].name + '!')
+        break
+      case 'launch':
+        if (value.source === pilot) audio.play('launch')
+        if (value.target === pilot) audio.say('rocket', true)
+        break
+      case 'impact':
+      case 'absorb':
+      case 'decoy': {
+        const self = value.target === pilot
+        if (name === 'decoy' && self) audio.say('decoy', true)
+        if (name === 'impact') audio.play(value.kind === 'rocket' ? 'hit' : 'burst')
+        else audio.play(name === 'absorb' ? 'repel' : 'flares')
+        if (!self)
+          feedback.push(
+            pilots[value.target].name +
+              (name === 'absorb'
+                ? ' blocked'
+                : name === 'decoy'
+                  ? ' dodged'
+                  : value.kind === 'freeze'
+                    ? ' frozen'
+                    : ' spun out')
+          )
+        else if (name === 'decoy') notice('Rocket dodged!')
+        break
+      }
+      case 'flares':
+        if (value === pilot) audio.play('flares')
         break
       case 'chain':
         audio.play('combo')
@@ -384,12 +423,11 @@ function react() {
         audio.say('incoming', true)
         break
       case 'block':
-        audio.play('shield')
-        notice('Gust blocked!')
+        notice(value === 'rocket' ? 'Rocket blocked!' : 'Gust blocked!')
         break
       case 'tumble':
         audio.play('spin')
-        notice('Caught in a gust!')
+        notice(value === 'rocket' ? 'Rocket hit!' : 'Caught in a gust!')
         break
       case 'rescue':
         audio.play('rescue')
@@ -415,6 +453,7 @@ function react() {
         break
     }
   }
+  if (feedback.length) instruments.notice(feedback.join(' · ') + '!')
   flight.events.length = 0
 }
 function cleanup() {
