@@ -117,7 +117,7 @@ export function trail(scene, side, wing) {
     for (let i = 0; i < length; i++) {
       const p = points[i],
         t = i / count
-      if (i > 0) p.z += dt * (6 + power * 5)
+      if (i > 0 && p.distanceToSquared(points[i - 1]) > 64) p.copy(points[i - 1])
       const width = (0.015 + t * 0.09) * (lit ? 2 : 1)
       if (lit) color.setHSL((time * 0.45 + t * 0.7 + side * 0.07) % 1, 1, 0.62)
       else color.setRGB(0.72, 0.96, 1)
@@ -214,5 +214,34 @@ export function slipstream(scene) {
       data.setXYZ(i * 2 + 1, x * aspect, y, z - 0.4 - speed * 0.95)
     }
     data.needsUpdate = true
+  }
+}
+
+// A gust propagates through the pack as three concentric pressure fronts.
+export function gust(scene) {
+  const base = new T.TorusGeometry(1, 0.028, 8, 64)
+  const fronts = Array.from({ length: 3 }, () =>
+    mesh(
+      scene,
+      base,
+      new T.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide
+      })
+    )
+  )
+  return (age, kind, d, path) => {
+    fronts.forEach((o, i) => {
+      const t = (age - i * 0.125) * 0.95
+      o.visible = t >= 0 && t < 1
+      if (!o.visible) return
+      const s = d + t * 39
+      o.material.color.set(kind === 'freeze' ? 0xaaffff : kind === 'cyclone' ? 0xffc4ff : 0xe9fffc)
+      o.material.opacity = (1 - t) ** 1.25
+      o.position.copy(path.at(s))
+      o.lookAt(path.at(s + 1))
+      o.scale.setScalar(0.5 + 7 * Math.sin(t * 1.8))
+    })
   }
 }

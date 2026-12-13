@@ -1,92 +1,60 @@
 # Cosmic Typing · Sky Sprint
 
-Fly a tiny plane by typing the words in the rings. Press Enter to start, use the arrow keys to choose a course and Escape to pause. On touch screens, tap the letters on the flight deck. The gear opens instructions, sound, motion and keyboard settings. The plane icon opens your hangar.
+A 3D air race controlled by typing. Choose a course with the arrow keys, choose a class, and press Enter to fly. After the countdown, type the word on screen. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
 
-| Flight | Goal | Reward |
+## The race
+
+- Each correct letter builds thrust. Keep typing to hold altitude. Five clean words trigger overdrive. Listen for a sputtering engine and type to pull up before you stall.
+- If the plane falls, a balloon returns you to the last checkpoint. The other pilots keep racing. Correct letters still count during the rescue.
+- Finish a glowing word before its timer expires to earn a pickup. At a fork, the first letter selects the word. Both words have the same deadline. If you miss it, finish typing to fly on.
+- The first lap helps keep the pack together. The assistance fades on the second lap. Finish first, second or third to earn three, two or one stars.
+- Practice removes opponents and stalls. Rookie, Racer and Ace increase the pace and shorten the grace period. The game adjusts each class within a limited range using the previous run on the course.
+
+| Pickup | Effect |
+| --- | --- |
+| Boost | Accelerate for a short time |
+| Shield | Block one incoming gust |
+| Gust | Spin the leading rival |
+| Comet | Gain a longer boost and protection |
+| Cyclone | Spin both rivals |
+| Frost | Slow both rivals |
+
+You carry one item at a time. In Practice, offensive powers become boosts.
+
+## Courses and rewards
+
+| Flight | Course | Finish reward |
 | --- | --- | --- |
-| Breezy Isles | Learn the controls with short words. | Lagoon Blue |
-| Sunset Canyon | Race Pip or Kit at a pace based on your recent typing. | Pip and the Blue Bolt, Sunbeam paint |
-| Aurora Peaks | Type a program to steer toward the star and lead an air show. | Luna and the Moon Glider, Nebula Violet paint |
+| Breezy Isles | Coastal bridges, floating windmills and short words | Lagoon Blue paint |
+| Sunset Canyon | A winding river between red mesas and longer words | Pip, Blue Bolt and Sunbeam paint |
+| Aurora Peaks | Fly an air show with typed branches, repeat and forever | Luna, Moon Glider and Nebula Violet paint |
 
-A slip keeps your progress. At a fork, the first letter selects a ring. Take the left ring to protect your streak from one mistake or the right ring for double points on the next three words. Three clean words light up rainbow trails. Every five rings earn a star. Finish even if your rival gets there first.
+The plane icon opens the hangar. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts and Luna recovers faster from gusts.
 
-The speed calculation uses five correct letters per word and excludes pauses. Accuracy counts every attempted letter, including mistakes protected by a shield. Records, unlocks and preferences stay in this browser. The game sends no keystrokes to a server.
+The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 
-Use the four corners button for full screen where supported. On iPhone, use Safari’s Share menu, Add to Home Screen and Open as Web App. System indicators can remain visible.
+Scores and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
 
 ## Development
 
-Use Node 22 or later. Run the browser check in a fresh Playwright session because it completes the courses and saves local scores in that session.
+Use Node 22 or later. All media and runtime dependencies are local. No service keys are needed.
 
 ```sh
 npm ci
 npm test
 npm run dev
-# In another terminal use the URL Vite printed
+```
+
+Run the browser check in a new Playwright CLI session, using the URL printed by Vite. The check drives two laps on each course in real time and takes several minutes.
+
+```sh
 playwright-cli -s=sky-test open http://localhost:5173/
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close
-npm run build
-npm run build:aws
 ```
 
-Hono serves Sky Sprint at `/` and the original game at `/classic`. The static build also provides `/classic/index.html`. Vite bundles the flight client separately. The Three.js WebGL2 scene loads after Play. A lightweight flight view keeps the same rules if the GPU or a model is unavailable. All new assets are local. See [credits](public/static/sky/credits.txt). No API keys are needed at runtime.
-
-## Cosmic Typing Classic
-
-### Asteroid Defense 🌍
-Type letters to shoot falling asteroids before they hit Earth. Complete waves to earn stars.
-
-**Power-ups:**
-- 🚀 Mega Missile (5 combo) - AoE blast
-- ⚡ Hyper Laser (10 combo) - Instant hit shots  
-- 💥 Orbital Strike (15 combo) - Screen clear
-
-### Cosmic Runner 🏃
-Type letters to destroy obstacles while running through space. Defeat elite bosses by typing full words.
-
-**Power-ups:**
-- ⚡ Rapid Fire (5 combo) - Faster projectiles
-- 💥 Explosive (8 combo) - AoE damage
-- 🔥 Spread Shot (12 combo) - Multi-target
-
-### Warp Racer 🏎️
-Race an alien rival through a warp tunnel — typing words fires your thrusters, so your words-per-minute literally becomes your speed. Blast incoming asteroids by typing their words. Rendered with a WebGL2 warp-tunnel shader and real 3D ships (three.js), with an automatic sprite fallback for low-end machines.
-
-**Power-ups:**
-- ⚡ Nitro Surge (5 combo) - Instant speed burst
-- 🛡 Star Shield (8 combo) - Deflects the next asteroid
-- 🌀 Hyperdrive (12 combo) - 3 seconds of max-speed auto-warp
-
-## Deployment
-
-### Cloudflare Pages (Recommended)
-
-```bash
-export CLOUDFLARE_API_TOKEN=your_token
-npx wrangler pages deploy dist --project-name your_project_name
-```
-
-### AWS S3 + CloudFront
-
-```bash
-npm run build:aws
-aws s3 sync dist-aws/ s3://YOUR_BUCKET --delete
-```
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## Credits
-
-- Warp Racer ship models: free 3D models ("Space Fighter Ship" and "Fighter 232"), compressed for web delivery. <!-- TODO: add source links + license/attribution -->
-- Warp Racer sound effects generated with ElevenLabs.
-
-## License
-
-MIT © [Aditya Kar](https://github.com/adityakar)
-
----
-
-**Made with ❤️ for young space cadets learning to type!**
+- `npm run build` creates the Cloudflare Pages build in `dist/`.
+- `npm run build:aws` also creates the static build in `dist-aws/`.
+- `src/sky/race.js` is the fixed-step simulation and `src/sky/instruments.js` handles the race HUD.
+- `src/sky/world.js` follows a closed 3D course. Auto quality adjusts pixel density, shadow maps, cloud sampling and water reflections using frame timings. A lightweight view keeps the same simulation running on WebGL loss.
+- See [credits and licenses](public/static/sky/credits.txt) for the artwork, models, sound and libraries.

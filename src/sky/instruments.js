@@ -1,0 +1,167 @@
+import { LAP, items } from './race.js'
+import { icon } from './icons.js'
+import { pilots } from './flight.js'
+
+const $ = (id) => document.getElementById(id)
+const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
+const names = ['1st', '2nd', '3rd']
+const paths = {
+  boost: 'M2 4h6l6 8-6 8H2l6-8z M12 4h5l6 8-6 8h-5l6-8z',
+  shield: 'M12 1L2 5v6c0 6 5 10 10 12 5-2 10-6 10-12V5ZM12 5v14c-4-2-6.5-5-6.5-9V7Z',
+  gust: 'M1 7h12q4-1 1-3l-2 1-2-2Q15-2 18 4q2 6-5 6H1Zm4 5h14q3-1 1-3l2-2q5 7-3 8H5Zm-4 5h12q7 5 0 6l-2-2q4 0 1-1H1Z',
+  cyclone: 'M2 2h20l-2 4H4Zm3 6h14l-2 4H7Zm3 6h9l-2 3h-5Zm2 5h5l-3 4Z',
+  comet: 'M23 1L6 9C-3 13 1 27 12 22Q15 21 23 1ZM9 12l2 3 3 1-3 1-2 3-1-3-3-1 3-1Z',
+  freeze: 'M10 1h4v8l7-4 2 3-7 4 7 4-2 3-7-4v8h-4v-8l-7 4-2-3 7-4-7-4 2-3 7 4Z'
+}
+const emblem = (item) =>
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="' + paths[item] + '"/></svg>'
+export function instruments(game, race, keys, pilot, send, use) {
+  game.classList.toggle('keyboard', keys)
+  game.innerHTML = `
+ <div id="scene">
+   <div id="standby"><img alt="" src="/static/sky/${pilot}-front.webp"></div>
+   <div id="position"><strong></strong><span>LAP <b>1</b>/2</span></div>
+   <div id="course"><i></i>${[pilot, ...race.rivals.map((r) => r.key)].map((k) => '<b title="' + pilots[k].name + '"></b>').join('')}</div>
+   <section id="instructions">
+     <div id="context"></div>
+     <div id="words" aria-live="polite"></div>
+     <div id="timer"><i></i></div>
+     <div id="hint"></div>
+   </section>
+   <div id="announcer" role="status"></div>
+   <div id="dial"><span><b>0</b> km/h</span><small>LIFT</small><i></i></div>
+   <div id="chain"></div>
+   <button id="item" disabled></button>
+   <div id="start" role="status">Warming up…</div>
+ </div>
+ <div id="deck" ${keys ? '' : 'hidden'}>${rows.map((row) => '<div>' + [...row].map((k) => '<button data-key="' + k + '">' + k + '</button>').join('') + '</div>').join('')}</div>`
+  const tap = (e) => {
+    if (e.target.dataset.key) send(e.target.dataset.key)
+  }
+  $('deck').onpointerdown = (e) => {
+    if (e.button === 0) tap(e)
+  }
+  $('deck').onclick = (e) => {
+    if (!e.detail) tap(e)
+  }
+  $('item').onclick = (e) => {
+    e.currentTarget.blur()
+    use()
+  }
+  const markers = [...$('course').querySelectorAll('b')]
+  const rank = $('position').firstElementChild,
+    lap = $('position').querySelector('b')
+  const speed = $('dial').querySelector('b'),
+    lift = $('dial').lastElementChild
+  let prev = '',
+    message = '',
+    until = 0
+  function notice(msg, seconds = 1.4) {
+    message = msg
+    until = race.time + seconds
+  }
+  function sync() {
+    const { offset, hint, options, held, timed, remaining, command, streak } = race
+    const available = timed && remaining > 0
+    const key = [
+      race.words,
+      offset,
+      hint,
+      held,
+      race.lane !== 0,
+      available,
+      !!race.shield,
+      !!race.boost
+    ].join('/')
+    if (prev === key) return
+    prev = key
+    $('words').innerHTML = options
+      .map(
+        (
+          { word, item },
+          i
+        ) => `<div class="ticket ${available ? 'pick' : ''} ${items[item]?.power === 2 ? 'rare' : ''}">
+     ${available ? `<label>${emblem(item)} ${items[item].name}</label>` : ''}
+     <span id="${i ? 'second' : 'target'}">${[...word].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + c + '</i>').join('')}</span>
+   </div>`
+      )
+      .join('')
+    $('hint').textContent = hint
+      ? 'Try ' + options.map((o) => o.word[offset]).join(' or ')
+      : available
+        ? options.length === 2
+          ? 'Pick one • Longer is stronger'
+          : items[options[0].item].description
+        : timed
+          ? 'Time’s up • Finish the word'
+          : race.words === 0
+            ? 'Type to fly'
+            : ''
+    $('context').textContent = command
+      ? [
+          'If the star is left, then left, else right',
+          'Repeat twice',
+          'Spin twice',
+          'Create wingmen',
+          'Loop forever',
+          'Circle the plane'
+        ][Math.max(0, command.index - 4)] + (command.star ? '  ★ ' + command.star : '')
+      : ''
+    $('chain').textContent = streak >= 2 ? streak + '× streak' : ''
+    $('timer').hidden = !available
+    $('item').disabled = !held
+    $('item').innerHTML = held
+      ? emblem(held) +
+        '<span>' +
+        items[held].name +
+        '<small>' +
+        (keys ? 'Tap to use' : 'Space') +
+        '</small></span>'
+      : race.shield
+        ? 'Shield on'
+        : race.boost
+          ? 'Boost!'
+          : 'No item'
+    $('deck')
+      .querySelectorAll('button')
+      .forEach((b) =>
+        b.classList.toggle(
+          'mark',
+          options.some((o) => o.word[offset] === b.dataset.key)
+        )
+      )
+  }
+  function draw() {
+    sync()
+    const r = race
+    $('start').hidden = r.countdown <= 0
+    $('start').textContent = Math.ceil(r.countdown)
+    $('instructions').hidden = r.done || r.countdown > 0
+    rank.textContent = r.practice ? 'Solo' : names[r.place - 1]
+    lap.textContent = r.lap
+    speed.textContent = Math.round(r.speed * 3.6)
+    lift.style.transform = 'scaleX(' + Math.min(1, r.lift) + ')'
+    $('dial').classList.toggle('danger', r.warning)
+    markers.forEach(
+      (dot, i) => (dot.style.left = ((i ? r.rivals[i - 1].distance : r.distance) * 50) / LAP + '%')
+    )
+    $('course').firstElementChild.style.width = (r.distance * 50) / LAP + '%'
+    if (r.duration)
+      $('timer').firstElementChild.style.transform = 'scaleX(' + r.remaining / r.duration + ')'
+    const text = r.done
+      ? 'Finish!'
+      : r.recovering
+        ? 'Rescue balloon!'
+        : r.waiting
+          ? 'Type to launch'
+          : r.warning
+            ? 'Losing lift • Type!'
+            : r.incoming
+              ? 'Incoming gust!'
+              : r.time < until
+                ? message
+                : ''
+    if ($('announcer').textContent !== text) $('announcer').textContent = text
+  }
+  return { draw, notice }
+}

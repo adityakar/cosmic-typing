@@ -1,0 +1,128 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { preparePlane } from './airframe.js'
+
+export function release(scene) {
+  const resources = new Set()
+  scene.traverse((o) => {
+    if (o.isInstancedMesh) resources.add(o)
+    if (o.shadow) resources.add(o.shadow)
+    if (o.geometry) resources.add(o.geometry)
+    if (!o.material) return
+    for (const mat of [o.material].flat()) {
+      resources.add(mat)
+      for (const value of Object.values(mat)) if (value?.isTexture) resources.add(value)
+    }
+  })
+  for (const item of resources) item.dispose()
+}
+export async function loadAsset(request) {
+  try {
+    return await request()
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    return request()
+  }
+}
+export async function model(name) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const bytes = await loadAsset(async () => {
+    const response = await fetch('/static/sky/' + name + '.glb')
+    if (!response.ok) throw new Error('Could not load ' + name + ' (' + response.status + ')')
+    return response.arrayBuffer()
+  })
+  const { scene } = await loader.parseAsync(bytes, '/static/sky/')
+  const group = new T.Group()
+  const center = new T.Box3().setFromObject(scene).getCenter(new T.Vector3())
+  scene.position.sub(center)
+  scene.traverse((o) => {
+    if (o.isMesh) o.castShadow = o.receiveShadow = true
+  })
+  group.add(scene)
+  return group
+}
+
+export async function aircraft(key, paint = 0) {
+  const obj = await model(key)
+  const spin = key === 'fox' ? preparePlane(obj, paint) : null
+  return { obj, spin }
+}
+
+// Reflect the actual light and geometry surrounding the start line or hangar.
+export function environment(renderer, scene, position, quality) {
+  const target = new T.WebGLCubeRenderTarget(quality > 1 ? 256 : 128, {
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter
+  })
+  const camera = new T.CubeCamera(0.5, 900, target)
+  camera.position.copy(position)
+  camera.update(renderer, scene)
+  scene.environment = target.texture
+  return target
+}
+
+export function viewport(root, scene, camera, setting, onLost) {
+  const auto = setting === 'auto'
+  let quality = auto ? 1 : ['low', 'high', 'ultra'].indexOf(setting)
+  if (quality < 0) quality = 1
+  const renderer = new T.WebGLRenderer({
+    antialias: quality !== 0,
+    alpha: false,
+    powerPreference: 'high-performance'
+  })
+  const canvas = renderer.domElement
+  canvas.setAttribute('aria-hidden', 'true')
+  canvas.addEventListener('webglcontextlost', onLost, { once: true })
+  let sampleTime = 0,
+    frames = 0,
+    good = 0
+  const resize = () => {
+    const w = root.clientWidth,
+      h = root.clientHeight
+    if (!w || !h) return
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    const ratio = Math.min(devicePixelRatio, Math.sqrt([850000, 1900000, 4100000][quality] / (w * h)))
+    renderer.setDrawingBufferSize(w, h, ratio)
+    renderer.shadowMap.enabled = quality > 0
+    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.render(scene, camera)
+  }
+  function measure(dt) {
+    if (!auto || dt <= 0) return
+    sampleTime += Math.min(0.25, dt)
+    frames++
+    if (sampleTime < 2.4) return
+    const fps = frames / sampleTime
+    const before = quality
+    good = fps > 57 ? good + 1 : 0
+    if (fps < 42 && quality > 0) quality--
+    if (good >= 4 && quality < 2) {
+      quality++
+      good = 0
+    }
+    if (quality !== before) resize()
+    frames = sampleTime = 0
+  }
+  const observer = new ResizeObserver(resize)
+  resize()
+  observer.observe(root)
+  root.prepend(canvas)
+  return {
+    renderer,
+    get quality() {
+      return quality
+    },
+    measure,
+    dispose() {
+      observer.disconnect()
+      canvas.removeEventListener('webglcontextlost', onLost)
+      canvas.remove()
+      release(scene)
+      renderer.dispose()
+      renderer.forceContextLoss()
+    }
+  }
+}

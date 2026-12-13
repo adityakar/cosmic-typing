@@ -11,6 +11,10 @@ const levels = {
   spin: 0.6,
   clone: 0.65,
   motor: 0.41,
+  ready: 0.42,
+  rescue: 0.66,
+  gust: 0.7,
+  stall: 0.39,
   win: 0.31
 }
 
@@ -23,6 +27,7 @@ export class AudioTrack {
   configure(prefs) {
     this.prefs = prefs
     this.enabled = prefs.sound
+    if (!prefs.voice) this.speaker?.pause()
     if (!this.enabled) {
       this.pauseClips()
       this.ctx?.suspend().catch(() => {})
@@ -75,7 +80,8 @@ export class AudioTrack {
     this.pauseClips()
   }
 
-  say(line) {
+  say(line, priority = false) {
+    if (priority) this.speaker?.pause()
     if (!this.enabled || !this.prefs.voice || (this.speaker && !this.speaker.paused)) return
     this.speaker = this.play('radio/' + line)
   }
@@ -90,6 +96,13 @@ export class AudioTrack {
     return clip
   }
 
+  engine(speed, warning) {
+    const clip = this.clips.motor
+    if (!clip || clip.paused) return
+    clip.preservesPitch = false
+    const pitch = warning ? 0.61 : 0.76 + speed * 0.018
+    if (Math.abs(clip.playbackRate - pitch) > 0.03) clip.playbackRate = pitch
+  }
   note(step, delay = 0) {
     const ctx = this.ctx
     if (!ctx || !this.enabled || !this.prefs.effects) return

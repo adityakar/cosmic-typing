@@ -24,14 +24,12 @@ if (fs.existsSync(distDir)) {
 }
 fs.mkdirSync(distDir, { recursive: true })
 
-// Share both game pages and the client bundle with the Cloudflare build.
+// Share the game page and the client bundle with the Cloudflare build.
 fs.cpSync(path.join(__dirname, '..', 'dist', 'static'), path.join(distDir, 'static'), { recursive: true })
 for (const name of fs.readdirSync(publicDir)) {
   if (name !== 'static')
     fs.cpSync(path.join(publicDir, name), path.join(distDir, name), { recursive: true })
 }
-fs.mkdirSync(path.join(distDir, 'classic'))
-fs.copyFileSync(path.join(__dirname, '../src/classic.html'), path.join(distDir, 'classic/index.html'))
 fs.copyFileSync(path.join(__dirname, '../src/sky.html'), path.join(distDir, 'index.html'))
 
 // Create a simple 404.html that redirects to index (for SPA-like behavior)
