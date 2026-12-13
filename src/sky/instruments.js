@@ -261,7 +261,7 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
             ? 'Tap item!'
             : 'Space!'
           : incoming?.dodge
-            ? 'Type ' + incoming.dodge + ' clean'
+            ? incoming.dodge + (incoming.dodge === 1 ? ' letter' : ' letters') + ' to dodge'
             : 'Brace!'
     const text =
       r.choice || (r.school && r.phase === 'race') || (r.resting && incoming?.dodge)

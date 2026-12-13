@@ -6,7 +6,7 @@ Choose a course with the arrow keys, choose a class, and press Enter to fly. Cho
 
 ## Flight School
 
-On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise choosing and using Boost and Shield in either order, and earn Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
+On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise choosing and using Boost and Shield in either order, and earn Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
 
 ## The race
 
@@ -41,11 +41,11 @@ Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model
 
 The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 
-Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses, runway prompts, glides, choice screens, rescue time and the initial wait for a pronunciation. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. Replay shows selected moments from the actual flight. Short runs of aircraft positions and orientations stay in memory only until leaving the results. Reduced motion or disabling cinematic shots turns replays off. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
+Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses, runway prompts, glides, choice screens, rescue time and the initial wait for a pronunciation. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. Replay shows selected moments from the actual flight and brings back the course music at the selected volume. Short runs of aircraft positions and orientations stay in memory only until leaving the results. Reduced motion or disabling cinematic shots turns replays off. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
 
 ## Aurora Peaks Spelling Bee
 
-Select the third course. Listen to Niharika and type every letter, including the visible ones. Replay with ← or request a hint with →. Touch controls do the same. After two errors, Hint lights up. A replay does not reset the listening allowance. A written clue helps distinguish similar sounds and extra letters appear if audio is unavailable.
+Select the third course. The coach handles all instructions. Listen for Niharika’s spelling prompts and type every letter, including the visible ones. Replay with ← or request a hint with →. Touch controls do the same. After two errors, Hint lights up. A replay does not reset the listening allowance. A written clue helps distinguish similar sounds and extra letters appear if audio is unavailable.
 
 There are 75 words per class. Practice shows about half of the letters, Rookie the first and last, Racer the first, and Ace starts with blanks. Only Practice highlights the next keyboard key on ordinary typing prompts. Spelling prompts never highlight a key. Item choices stay visible and do not count as spelling words.
 
@@ -66,6 +66,7 @@ Run the browser check in a new Playwright CLI session, using the URL printed by 
 ```sh
 playwright-cli -s=sky-test open http://localhost:5173/
 playwright-cli -s=sky-test run-code --filename=tests/welcome.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/firstflight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/school.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close

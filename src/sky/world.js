@@ -111,7 +111,7 @@ export async function createWorld(
   const flyers = [plane, ...others.map((o) => o.obj)]
   scene.add(plane)
   const fx = powerEffects(scene, camera, race, plane, others, motion, sky.volume)
-  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[
+  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.01, -0.07, 0.602], luna: [-0.31, 0.268, 0.486] }[
     pilot
   ]
   const trails = [-1, 1].map((side) => trail(scene, side, wings))
@@ -138,7 +138,7 @@ export async function createWorld(
   const groundHeight = -7
   const wheels = {
     fox: { base: 1.177, contact: [0.22, 0.157] },
-    pip: { base: 1.41, contact: [-0.058, 0.23] },
+    pip: { base: 1.66, contact: [0.13, 0.18] },
     luna: { base: 1.18, contact: [0.28, 0.03] }
   }
   let time = 0,
@@ -261,7 +261,7 @@ export async function createWorld(
           s,
           r.lane * 4.8,
           T.MathUtils.lerp(
-            -7 + (r.key === 'pip' ? 1.12 : 0.94) * scale,
+            -7 + (r.key === 'pip' ? 1.316 : 0.94) * scale,
             0.45 + Math.sin(time + i) * 0.48,
             smooth((s + 3) / 32)
           )

@@ -46,7 +46,7 @@ export async function model(name) {
 
 export async function aircraft(key, paint = 0) {
   const obj = await model(key)
-  const spin = key === 'fox' ? preparePlane(obj, paint) : null
+  const spin = key === 'luna' ? null : preparePlane(obj, paint, key)
   return { obj, spin }
 }
 

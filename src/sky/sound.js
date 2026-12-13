@@ -78,6 +78,32 @@ export class AudioTrack {
     return tracks[name] ? tracks[name] * this.prefs.music : levels[name] * this.prefs.effects
   }
 
+  // Bring back the player's course theme without starting the motor or
+  // interrupting the finish fanfare and co-pilot.
+  reprise(name) {
+    if (!this.enabled || !this.prefs.music) return
+    this.replayTrack = name
+    this.play(name, true)
+    const gain = this.gains[name]?.gain
+    if (gain) {
+      const at = this.ctx.currentTime
+      gain.cancelScheduledValues(at)
+      gain.setValueAtTime(0, at)
+      gain.linearRampToValueAtTime(this.volume(name) * 0.9, at + 1.25)
+    }
+  }
+
+  endReprise() {
+    if (!this.replayTrack) return
+    this.clips[this.replayTrack]?.pause()
+    const gain = this.gains[this.replayTrack]?.gain
+    if (gain) {
+      gain.cancelScheduledValues(this.ctx.currentTime)
+      gain.value = this.volume(this.replayTrack)
+    }
+    this.replayTrack = null
+  }
+
   music(name) {
     if (this.track !== name) this.stop()
     this.track = name
@@ -156,6 +182,7 @@ export class AudioTrack {
   }
 
   stop() {
+    this.endReprise()
     this.track = ''
     this.pauseClips()
   }

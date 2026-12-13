@@ -359,15 +359,8 @@
     margin-top: 0.9dvh;
   }
 }
-#scene.highlight #announcer {
-  top: 82%;
-  font-size: min(2.7cqh, 4vw);
-}
 #scene.highlight #chain {
   visibility: hidden;
-}
-#scene.on-ground #announcer {
-  top: 25%;
 }
 #scene.on-grid #instructions {
   background: linear-gradient(170deg, #104c9ded, #041c4bf7);

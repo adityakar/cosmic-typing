@@ -139,7 +139,11 @@ function controls() {
   displayControl()
   document.body.classList.toggle('still', !prefs.motion)
   $('school').hidden = $('hangar').hidden = home.hidden
-  $('school').innerHTML = wings + '<span>Flight School</span>'
+  const firstFlight = !prefs.invited && !best.some((row) => row?.stars)
+  $('school').classList.toggle('firstFlight', firstFlight)
+  $('school').innerHTML =
+    wings + '<span>Flight School</span>' + (firstFlight ? '<b class="startHere">Start here</b>' : '')
+  $('school').setAttribute('aria-label', firstFlight ? 'Flight School, start here' : 'Flight School')
   $('school').classList.toggle('graduate', prefs.wings)
   $('sound').innerHTML = icon(prefs.sound ? 'sound' : 'mute')
   $('sound').setAttribute('aria-pressed', String(prefs.sound))
@@ -463,7 +467,7 @@ async function launch(lesson = false) {
   previousTick = performance.now()
   if (!flight.paused) {
     audio.play('start')
-    audio.say(school ? 'school' : flight.bee ? 'beeLaunch' : 'launch')
+    audio.say(school ? 'school' : 'launch')
   }
   frame = requestAnimationFrame(tick)
 }
@@ -568,7 +572,7 @@ function react() {
         break
       case 'approach':
         audio.endWord()
-        audio.say(flight.bee || flight.school ? 'beeLand' : 'landing', true)
+        audio.say('landing', true)
         break
       case 'touchdown':
         audio.play('touchdown')
@@ -622,7 +626,7 @@ function react() {
             pilots[value.target].name +
               (name === 'absorb' ? ' blocked' : name === 'decoy' ? ' dodged' : ' spun out')
           )
-        else if (name === 'decoy') notice('Rocket dodged!')
+        else if (name === 'decoy') notice('3 clean letters · Dodged!')
         break
       }
       case 'chain':
@@ -659,6 +663,7 @@ function react() {
 }
 let showing = false
 function resetReplay() {
+  audio.endReprise()
   showing = false
   panel.classList.remove('cinema')
   game.classList.remove('recap')
@@ -672,6 +677,7 @@ function highlights(full) {
   if (full) panel.close()
   else panel.classList.add('cinema')
   game.classList.add('recap')
+  if (!document.hidden) audio.reprise(['soar', 'sunset', 'aurora'][flight.id])
   const strip = document.createElement('div')
   strip.id = 'replayStrip'
   strip.innerHTML = '<strong></strong>' + (full ? '<button class="gold">Results</button>' : '')

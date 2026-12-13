@@ -398,3 +398,155 @@ button.ticket:enabled:hover {
     padding-left: 48px;
   }
 }
+
+/* First-time pilots can see the school before reaching for Play. */
+#school.firstFlight {
+  position: relative;
+  color: #062459;
+  background: linear-gradient(#fff694, #ffcf30 57%, #ffb20c);
+  border-color: #fff6b8;
+  text-shadow: 0 2px #fff7;
+  box-shadow:
+    0 0 0 0.09em #133879,
+    0 0.2em #773708,
+    inset 0 0.12em #fff9;
+}
+#school.firstFlight span {
+  display: block;
+}
+.startHere {
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 0.85em);
+  left: 50%;
+  translate: -50% 0;
+  font-size: max(0.84em, 13px);
+  color: #fff;
+  white-space: nowrap;
+  padding: 0.25em 0.88em 0.37em;
+  border-radius: 1.5em;
+  background: #0b3069;
+  text-shadow: 0 1px #002153;
+  box-shadow:
+    0 2px 0 #0c1d40,
+    0 0 0 2px #b4f9ff;
+  transform-origin: 50% 0;
+}
+.startHere:before {
+  position: absolute;
+  content: '';
+  border: solid transparent;
+  border-width: 0 0.49em 0.62em;
+  border-bottom-color: #b4f9ff;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 100%;
+}
+#school {
+  order: 10;
+}
+#tools:not([inert]) .startHere {
+  animation:
+    invitePop 0.44s cubic-bezier(0.18, 1.65, 0.45, 1) both,
+    invite 1.45s 0.44s ease-in-out infinite;
+}
+#tools:not([inert]) .firstFlight .wings {
+  animation: polishWings 0.86s 0.3s ease-out 2;
+}
+@keyframes polishWings {
+  0%,
+  100% {
+    filter: drop-shadow(0 2px 1px #052865);
+  }
+  45% {
+    filter: brightness(1.65) drop-shadow(0 0 5px white);
+    scale: 1.12;
+  }
+}
+@keyframes invitePop {
+  from {
+    scale: 0.25;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes invite {
+  50% {
+    translate: -50% 0.27em;
+  }
+}
+@media (max-width: 620px) {
+  #school.firstFlight {
+    font-size: 12px;
+    line-height: 1.05;
+    max-width: 6.5em;
+    height: 2.9em;
+  }
+  #school.firstFlight .wings {
+    width: 1.65em;
+  }
+}
+@media (max-width: 402px) {
+  #tools:has(.firstFlight) #hangar {
+    width: 34px;
+  }
+  #tools:has(.firstFlight) #hangar span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #school.firstFlight .wings {
+    display: none;
+  }
+  #school.firstFlight {
+    max-width: 4.8em;
+  }
+  #tools:has(.firstFlight) {
+    gap: 4px;
+  }
+}
+
+/* Keep flight notices along the lower edge and reserve the centre for flying. */
+#scene #announcer,
+#scene #coach {
+  top: auto;
+  bottom: max(4cqh, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  white-space: normal;
+  line-height: 1.15;
+  width: max-content;
+  max-width: 42%;
+  font-size: clamp(14px, min(2vw, 3.1cqh), 25px);
+  padding: 0.39em 0.82em;
+  pointer-events: none;
+}
+#scene:has(#announcer:not(:empty), #coach:not([hidden])) #chain {
+  visibility: hidden;
+}
+@container (max-width: 850px) {
+  #scene #announcer,
+  #scene #coach {
+    font-size: clamp(13px, 2vw, 17px);
+    max-width: 38%;
+  }
+}
+@container (max-width: 675px) {
+  #scene #announcer,
+  #scene #coach {
+    left: max(3vw, var(--edge-left));
+    translate: none;
+    max-width: calc(100% - 195px);
+    font-size: 14px;
+    bottom: max(3cqh, env(safe-area-inset-bottom));
+  }
+  #scene:has(#announcer:not(:empty), #coach:not([hidden])) #dial {
+    visibility: hidden;
+  }
+  #scene:has(#item:disabled) :is(#announcer, #coach) {
+    max-width: 65%;
+  }
+}
