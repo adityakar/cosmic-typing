@@ -1,3 +1,4 @@
+import { flightTip } from './lessons.js'
 import { classes } from './race.js'
 import { icon } from './icons.js'
 import { routes } from './flight.js'
@@ -56,17 +57,18 @@ export function classPicker(trigger, panel, prefs, change) {
   }
 }
 
-export function briefing(game, id, mode, laps) {
+export function briefing(game, id, mode, laps, keys, school) {
+  const started = performance.now()
   const card = document.createElement('div')
   card.id = 'loading'
   card.setAttribute('role', 'status')
   card.innerHTML = `<img alt="" src="/static/sky/grid.webp" fetchpriority="high">
  <div class="departure">
    <strong>${classes[mode].name} · ${laps + (laps === 1 ? ' lap' : ' laps')}</strong>
-   <h2>${routes[id].name}</h2>
-   ${id === 2 ? '<strong>Spelling Bee · Listen and type the whole word</strong>' : ''}
+   <h2>${school ? 'Flight School' : routes[id].name}</h2>
+   ${flightTip(id, keys, school)}
    <div class="runway"><i></i><b></b><b></b><b></b></div>
-   <span>Preparing the airfield…</span>
+   <span>Preparing the airfield…</span><button hidden class="gold" id="startNow">Start now</button>
  </div>`
   game.append(card)
   return {
@@ -74,6 +76,29 @@ export function briefing(game, id, mode, laps) {
       card.style.setProperty('--loaded', Math.round(100 * fraction) + '%')
       card.querySelector('span').textContent =
         fraction < 0.78 ? 'Getting the planes ready…' : 'Checking the course…'
+    },
+    wait(signal) {
+      card.style.setProperty('--loaded', '100%')
+      card.querySelector('span').hidden = true
+      const start = card.querySelector('button')
+      start.hidden = false
+      return new Promise((resolve) => {
+        const end = () => {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', end)
+          resolve()
+        }
+        const timer = setTimeout(
+          end,
+          Math.max(
+            0,
+            (mode === 'rookie' || mode === 'practice' ? 5000 : 2400) - (performance.now() - started)
+          )
+        )
+        start.onclick = end
+        if (signal.aborted) end()
+        else signal.addEventListener('abort', end, { once: true })
+      })
     },
     close() {
       card.remove()

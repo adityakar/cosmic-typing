@@ -211,13 +211,40 @@ export function gust(scene) {
       })
     )
   )
+  const crystals = new T.InstancedMesh(
+    new T.OctahedronGeometry(0.34),
+    new T.MeshStandardMaterial({ color: 0x96faff, emissive: 0x117ea9, flatShading: true }),
+    48
+  )
+  crystals.frustumCulled = false
+  scene.add(crystals)
+  const bit = new T.Object3D()
   return (age, kind, d, path) => {
+    crystals.visible = kind === 'ice' && age >= 0 && age < 1.6
+    if (crystals.visible) {
+      const t = age / 1.6
+      const center = path.at(d + t * 23)
+      const radius = 1 + Math.sin(t * 2.8) * 5
+      for (let i = 0; i < 48; i++) {
+        const theta = age * 6 + i * 2.41
+        bit.position.copy(center)
+        bit.position.x += Math.cos(theta) * radius
+        bit.position.z += Math.sin(theta) * radius
+        bit.position.y += (i / 48 - 0.5) * 9 * t + 2
+        bit.rotation.set(theta, t * 3, theta * 0.7)
+        bit.scale.setScalar(Math.sin(t * Math.PI))
+        bit.scale.y *= 2.8
+        bit.updateMatrix()
+        crystals.setMatrixAt(i, bit.matrix)
+      }
+      crystals.instanceMatrix.needsUpdate = true
+    }
     fronts.forEach((o, i) => {
       const t = (age - i * 0.125) * 0.95
       o.visible = t >= 0 && t < 1
       if (!o.visible) return
       const s = d + t * 39
-      o.material.color.set(kind === 'freeze' ? 0xaaffff : kind === 'cyclone' ? 0xffc4ff : 0xe9fffc)
+      o.material.color.set(kind === 'ice' ? 0xaaffff : 0xffc4ff)
       o.material.opacity = (1 - t) ** 1.25
       o.position.copy(path.at(s))
       o.lookAt(path.at(s + 1))

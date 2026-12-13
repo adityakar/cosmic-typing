@@ -39,14 +39,14 @@ export const pilots = {
   pip: {
     name: 'Pip',
     perk: 'Long boost',
-    detail: 'Boost and Comet stay active for an extra beat.',
+    detail: 'Boost stays active for an extra beat.',
     vehicle: 'Blue Bolt',
     course: 1
   },
   luna: {
     name: 'Luna',
     perk: 'Steady wings',
-    detail: 'Recover from a gust in half the time.',
+    detail: 'Recover from a spin in half the time.',
     vehicle: 'Moon Glider',
     course: 2
   }

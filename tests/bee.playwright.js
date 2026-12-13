@@ -12,6 +12,8 @@ async (page) => {
   await page.check('input[name="keys"]')
   await page.click('.close')
   await page.click('#play')
+  await page.click('#skipSchool')
+  await page.click('#startNow')
   await page.waitForSelector('#target')
   check(!(await page.locator('#deck .mark').count()), 'revealed launch key')
   await page.keyboard.type('launch')

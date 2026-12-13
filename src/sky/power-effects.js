@@ -1,3 +1,4 @@
+import { thrusters } from './thrusters.js'
 import { IGNITION } from './race.js'
 import { starFlight } from './choreography.js'
 import { If, texture3D } from 'three/tsl'
@@ -29,9 +30,7 @@ const tau = Math.PI * 2
 const clamp = (v) => Math.min(1, Math.max(0, v))
 const flat = (color) => new T.MeshBasicMaterial({ color, toneMapped: false })
 const colors = {
-  gust: 0x7bffeb,
   cyclone: 0xef62ff,
-  freeze: 0x83edff,
   rocket: 0xff752f,
   absorb: 0x49efff,
   decoy: 0xffcb27
@@ -40,7 +39,7 @@ const colors = {
 // Keep the center of the shell clear. Its cells illuminate as a wave sweeps
 // from nose to tail, then light up together when it absorbs a hit.
 function canopy(plane) {
-  const uniforms = { clock: uniform(0), ice: uniform(0), contact: uniform(0) }
+  const uniforms = { clock: uniform(0), contact: uniform(0) }
   const glass = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })
   glass.outputNode = Fn(() => {
     const rim = normalViewGeometry.dot(positionViewDirection).clamp().oneMinus().pow(1.7)
@@ -59,7 +58,7 @@ function canopy(plane) {
       .add(sweep.mul(0.13))
       .add(uniforms.contact.mul(0.33))
     const blue = mix(vec3(0.01, 0.47, 1), vec3(0.15, 1, 0.95), sweep)
-    const lit = mix(blue, vec3(0.76, 0.94, 1), uniforms.ice).add(
+    const lit = blue.add(
       vec3(0.55, 0.86, 1).mul(rim.smoothstep(0.36, 0.95).add(grid.mul(0.31)).add(uniforms.contact))
     )
     return vec4(lit.pow(2.2), alpha.min(0.96))
@@ -67,69 +66,11 @@ function canopy(plane) {
   const bubble = mesh(plane, new T.SphereGeometry(0.745, 48, 32), glass)
   bubble.visible = false
   return (racer, clock, flash) => {
-    bubble.visible = !!(racer.shield || racer.freeze || flash > 0)
+    bubble.visible = !!(racer.shield || flash > 0)
     if (!bubble.visible) return
     uniforms.clock.value = clock
     uniforms.contact.value = flash
-    uniforms.ice.value = racer.freeze ? 1 : 0
     bubble.scale.set(0.9, 0.62, 1).multiplyScalar(1 + flash * 0.12)
-  }
-}
-
-function thrusters(plane) {
-  const jets = new T.Group()
-  plane.add(jets)
-  jets.visible = false
-
-  const plume = new T.MeshBasicNodeMaterial({
-    transparent: true,
-    side: T.DoubleSide,
-    depthWrite: false,
-    forceSinglePass: true
-  })
-  const clock = uniform(0),
-    spectrum = uniform(0)
-  plume.positionNode = Fn(() => {
-    const p = positionGeometry
-    const radius = uv().x.mul(25).add(uv().y.mul(8)).add(clock.mul(25)).sin().mul(uv().y).mul(0.12).add(1)
-    const y = clock.mul(38).add(uv().x.mul(12.566)).sin().mul(uv().y).mul(0.09).add(p.y)
-    return vec3(p.x.mul(radius), y, p.z.mul(radius))
-  })()
-  plume.outputNode = Fn(() => {
-    const heat = uv().x.mul(31.4).add(uv().y.mul(11)).sub(clock.mul(27)).sin().mul(0.055).add(uv().y)
-    const hot = mix(
-      mix(vec3(1.6, 1.3, 0.89), vec3(1.4, 0.68, 0.01), heat.smoothstep(0.08, 0.42)),
-      vec3(1, 0.042, 0.002),
-      heat.smoothstep(0.35, 0.85)
-    )
-    const blue = mix(vec3(0.69, 1.3, 1.5), vec3(0.01, 0.69, 1.4), heat.smoothstep(0.07, 0.32))
-    return vec4(mix(hot, blue, spectrum), heat.smoothstep(0.52, 1).oneMinus())
-  })()
-  for (const sign of [-1, 1]) {
-    const jet = mesh(
-      jets,
-      new T.CylinderGeometry(0.004, 0.085, 0.74, 20, 12, true),
-      plume,
-      -0.55,
-      -0.065,
-      0.185 * sign
-    )
-    jet.rotation.z = Math.PI / 2
-    jet.rotation.y = 0.1 * sign
-    const rim = mesh(
-      jets,
-      new T.TorusGeometry(0.083, 0.015, 8, 24),
-      flat(0xffec99),
-      -0.19,
-      -0.065,
-      0.185 * sign
-    )
-    rim.rotation.y = Math.PI / 2
-  }
-  return (active, time, comet) => {
-    jets.visible = !!active
-    clock.value = time
-    spectrum.value = comet ? 1 : 0
   }
 }
 
@@ -274,7 +215,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
     obj: bodies[i],
     hatch: hatch(bodies[i]),
     cover: canopy(bodies[i]),
-    jets: thrusters(bodies[i]),
+    jets: thrusters(bodies[i], volume),
     spark: firework(scene),
     flash: -10,
     flare: -10,
@@ -291,10 +232,9 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
     crankAt = -5
   function react(name, data) {
     if (name === 'starter' && data >= 4) crankAt = now
-    if (name === 'flares') byKey(data).flare = now
     if (!['impact', 'absorb', 'decoy'].includes(name)) return
     const u = byKey(data.target)
-    u.damage = name === 'impact' && data.kind !== 'freeze'
+    u.damage = name === 'impact'
     u.hit = now
     u.color = colors[name] ?? colors[data.kind]
     if (name === 'absorb') u.flash = now
@@ -302,15 +242,33 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
   }
   function plume(u) {
     const { obj, state } = u
-    const comet = state.shield > 0
-    u.jets(state.boost, motion ? now : 0, comet)
+    const shielded = state.shield > 0
+    u.jets(state.boost, motion ? now : 0, shielded)
     if (!obj.visible || !motion) return
     obj.updateMatrixWorld()
     for (let k = 0; k < 2; k++) {
       const line = u.smoke[k]
       if (state.boost) {
-        v.set(-0.57, -0.065, (k ? 1 : -1) * 0.21).applyMatrix4(obj.matrixWorld)
-        puffs.add(v, 1.9, comet ? 0x15e8ff : 0xff7005, 0.86)
+        v.set(-0.87, -0.065, (k ? 1 : -1) * 0.23).applyMatrix4(obj.matrixWorld)
+        puffs.add(v, 1.76, shielded ? 0x15e8ff : 0xff7005, 0.64)
+        illuminate(v, 6 + 2 * Math.sin(now * 38), shielded ? 0x43deff : 0xff8b20)
+        for (let i = 0; i < 9; i++) {
+          const t = (i * 0.381 + now * 1.74) % 1
+          const phase = i * 13 + k * 4 + t * 5
+          v.set(
+            -0.48 - t * 0.99,
+            -0.065 + Math.sin(phase) * t * 0.14,
+            (k ? 1 : -1) * 0.23 + Math.cos(phase) * t * 0.12
+          ).applyMatrix4(obj.matrixWorld)
+          puffs.add(
+            v,
+            0.09 + 0.065 * (1 - t),
+            shielded ? 0x86faff : i % 3 ? 0xffbc46 : 0xff7126,
+            1 - t,
+            0
+          )
+        }
+        v.set(-1.07, -0.065, (k ? 1 : -1) * 0.25).applyMatrix4(obj.matrixWorld)
         if (!line.length || now - line[0].born > 0.016)
           line.unshift({ born: now, p: v.clone(), phase: now * 23 + k })
       }
@@ -322,10 +280,10 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
         v.x += age * 0.35 * Math.cos(phase)
         puffs.add(
           v,
-          0.39 + age * 1.53,
-          age < 0.09 ? (comet ? 0x72ffff : 0xffd650) : 0xe3edf5,
-          (1 - age) ** 1.7 * 0.83,
-          0
+          0.53 + age * 1.78,
+          age < 0.09 ? (shielded ? 0x72ffff : 0xffd650) : 0xe3edf5,
+          (1 - age) ** 1.7 * 0.52,
+          3
         )
       })
     }
@@ -412,7 +370,8 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
     const history = u.soot
     if (u.state.spin > 0) {
       engine.set(0.06, -0.055, 0.14).applyMatrix4(u.obj.matrixWorld)
-      if (!history.length || now - history[0].born > 0.021) history.unshift({ p: engine.clone(), born: now })
+      if (!history.length || now - history[0].born > 0.021)
+        history.unshift({ p: engine.clone(), born: now })
       const flicker = 0.52 + 0.48 * Math.sin(now * 63)
       illuminate(engine, 10 + flicker * 17, 0xff6109)
       puffs.add(engine, 1 + flicker * 0.75, 0xff7218, 0.8, 1)
@@ -472,7 +431,13 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
               Math.sin(a) * radius - life * life * 5,
               Math.sin(i) * radius * 0.7
             ).add(u.obj.position)
-            puffs.add(v, 0.055 + (1 - life) * 0.145, k ? 0xff7908 : 0xffee86, (1 - life) * (1 - k * 0.14), 0)
+            puffs.add(
+              v,
+              0.055 + (1 - life) * 0.145,
+              k ? 0xff7908 : 0xffee86,
+              (1 - life) * (1 - k * 0.14),
+              0
+            )
           }
         }
         puffs.add(u.obj.position, 4.3, 0xff8b14, clamp(1 - age * 4), 1)
@@ -497,13 +462,27 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
             v.set(dir * (1 + a * (4 + i * 0.91)), 0.3 + (2.9 - i * 2.6) * a - a * a, 1 + 1.8 * a)
               .applyQuaternion(camera.quaternion)
               .add(u.obj.position)
-            puffs.add(v, j ? 0.66 : 2.1, j ? 0xff5c22 : 0xffec80, (1 - t * t) * (1 - j * 0.08), j > 5 ? 2 : 0)
+            puffs.add(
+              v,
+              j ? 0.66 : 2.1,
+              j ? 0xff5c22 : 0xffec80,
+              (1 - t * t) * (1 - j * 0.08),
+              j > 5 ? 2 : 0
+            )
           }
         }
     }
   }
   return {
     react,
+    playback(clock, poses) {
+      light.intensity = 0
+      units.forEach((u, i) => {
+        u.cover(poses[i], clock, 0)
+        u.jets(poses[i].boost, clock, poses[i].shield)
+      })
+      puffs.flush()
+    },
     contact(progress, [forward, offset], deck) {
       // Each wheel leaves a separate, short-lived puff in world space.
       const age = (progress - 0.125) * 2.4

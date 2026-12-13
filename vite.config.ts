@@ -10,6 +10,7 @@ export default defineConfig({
       'three/tsl',
       'three/addons/utils/BufferGeometryUtils.js',
       'three/addons/math/ImprovedNoise.js',
+      'three/addons/geometries/RoundedBoxGeometry.js',
       'three/addons/loaders/GLTFLoader.js',
       'three/addons/libs/meshopt_decoder.module.js',
       'three/addons/tsl/display/SSGINode.js',

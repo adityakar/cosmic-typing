@@ -1,0 +1,201 @@
+import { FlightTape } from '../src/sky/tape.js'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Race, classes, LAP } from '../src/sky/race.js'
+const type = (r, w) => {
+  for (const c of w) r.type(c)
+}
+const start = (id = 0, mode = 'rookie', school = false) => {
+  const r = new Race(id, mode, 'fox', null, { school })
+  type(r, 'launch')
+  r.advance(r.countLength)
+  return r
+}
+const clear = (r) => {
+  if (r.glide) r.advance(r.glide + 0.03)
+}
+const word = (r) => type(r, r.options[0].word)
+test('class speeds separate, scenic time protects lift and excludes forced downtime from WPM', () => {
+  const times = []
+  for (const m of ['rookie', 'racer', 'ace']) {
+    const r = start(0, m)
+    r.advance(1)
+    word(r)
+    const elapsed = r.realTime,
+      lift = r.lift,
+      d = r.distance
+    assert.ok(r.glide >= classes[m].glide)
+    r.type('x')
+    assert.equal(r.misses, 0)
+    r.paused = true
+    r.advance(3)
+    assert.equal(r.distance, d)
+    r.paused = false
+    r.advance(r.glide - 0.03)
+    assert.ok(r.lift >= lift - 0.03)
+    assert.equal(r.realTime, elapsed)
+    assert.ok(r.distance > d)
+    times.push(r.distance / (r.time || 1))
+  }
+  assert.ok(times[0] < times[1] && times[1] < times[2], times)
+})
+test('Aurora always speaks, even after an earned power. No race letter selects a card', () => {
+  const r = start(2)
+  for (let i = 0; i < 3; i++) {
+    word(r)
+    assert.ok(r.glide >= 2.5)
+    clear(r)
+  }
+  assert.equal(r.choice.length, 2)
+  assert.equal(r.options.length, 0)
+  const n = r.hits
+  r.type('x')
+  assert.equal(r.hits, n)
+  assert.equal(r.misses, 0)
+  const pick = r.choice[1]
+  assert.ok(r.choose(1))
+  assert.equal(r.held, pick)
+  assert.ok(!r.choose(0))
+  clear(r)
+  assert.equal(r.events.filter((e) => e.name === 'speak').length, 4)
+  assert.ok(r.bee.entry)
+  assert.ok(r.use())
+})
+test('choices are bounded, respect pause and keep an existing power', () => {
+  const r = start()
+  for (let i = 0; i < 3; i++) {
+    word(r)
+    clear(r)
+  }
+  assert.ok(r.choice)
+  const left = r.pickTime
+  r.paused = true
+  r.advance(14)
+  assert.equal(r.pickTime, left)
+  r.paused = false
+  r.advance(10)
+  assert.ok(!r.choice && r.held)
+  const kept = r.held
+  for (let i = 0; i < 3; i++) {
+    word(r)
+    clear(r)
+  }
+  assert.equal(r.held, kept)
+  assert.equal(r.choice, null)
+})
+test('Sunset allows a tap to select, but all letters must still be earned', () => {
+  const r = start(1)
+  for (let i = 0; i < 2; i++) {
+    word(r)
+    clear(r)
+  }
+  const [, b] = r.options
+  assert.ok(r.choose(1))
+  assert.equal(r.offset, 0)
+  assert.equal(r.held, null)
+  assert.equal(r.options[0].word, b.word)
+  word(r)
+  assert.equal(r.held, b.item)
+})
+test('school teaches both powers in either order and waits for the learner', () => {
+  for (const pick of [0, 1]) {
+    const r = start(0, 'rookie', true)
+    assert.equal(r.length, LAP)
+    for (let i = 0; i < 3; i++) {
+      word(r)
+      clear(r)
+    }
+    r.advance(15)
+    assert.ok(r.choice)
+    r.choose(pick)
+    const seen = []
+    for (let i = 0; i < 40 && r.phase === 'race'; i++) {
+      if (r.held) {
+        seen.push(r.held)
+        r.use()
+      } else if (r.glide) clear(r)
+      else if (r.choice) r.choose(0)
+      else {
+        r.advance(1)
+        word(r)
+      }
+    }
+    assert.deepEqual(seen.sort(), ['boost', 'shield'])
+    assert.ok(r.events.some((e) => e.name === 'block'))
+    assert.ok(r.phase !== 'race')
+    type(r, 'land')
+    r.advance(15)
+    assert.ok(r.done && !r.rescues)
+  }
+})
+test('highlights only retain short real samples and are safe on a short flight', async () => {
+  const tape = new FlightTape()
+  const source = { x: 0 }
+  assert.equal(tape.play(0), null)
+  for (let i = 0; i < 6000; i++) {
+    source.x = i
+    if (i === 120) tape.mark('Lift-off')
+    if (i === 300) tape.mark('Low pass')
+    if (i === 401) tape.mark('Low pass')
+    if (i === 4800) tape.mark('Overtake')
+    tape.record(1 / 60, () => ({ ...source }))
+  }
+  tape.finish()
+  assert.equal(tape.clips.length, 4)
+  assert.ok(tape.clips.every((c) => c.frames.length <= 65))
+  assert.ok(tape.play(0).a.x < 120)
+  assert.equal(tape.play(10).title, 'Touchdown')
+  assert.equal(tape.play(99), null)
+})
+test('a first animation frame delivered before the click timestamp stays in the first clip', () => {
+  const tape = new FlightTape()
+  tape.mark('Lift-off')
+  for (let i = 0; i < 20; i++) tape.record(0.05, () => ({ i }))
+  tape.finish()
+  assert.equal(tape.play(-0.008)?.title, 'Lift-off')
+})
+test('an emergency typing dodge keeps its seconds when no word is on screen', () => {
+  const r = start()
+  r.distance = 50
+  r.type('s')
+  r.type('u')
+  r.fire(r.rivals[0], r)
+  r.type('n')
+  const left = r.threat.left
+  r.advance(1.75)
+  assert.equal(r.threat.left, left)
+  assert.equal(r.threat.dodge, 2)
+})
+test('only the first listen is free on the typing clock', () => {
+  const r = start(2)
+  r.advance(0.3)
+  assert.equal(r.realTime, 0)
+  r.advance(1.7)
+  const t = r.realTime
+  r.replay()
+  r.advance(0.5)
+  assert.ok(r.realTime - t > 0.49)
+})
+test('every finish ribbon lands flat above the paint on the runway, including in replay', async () => {
+  const { ribbonPose } = await import('../src/sky/confetti.js')
+  for (let i = 0; i < 210; i++) {
+    for (let f = 0; f <= 126; f++) {
+      const { height, flat, across } = ribbonPose(i, f / 60)
+      assert.ok(height >= 0.044 && Math.abs(across) < 9)
+      if (flat) assert.equal(height, 0.045)
+      if (f === 126) assert.ok(flat)
+    }
+  }
+})
+test('boost plumes share the sky volume and release the effect as boost expires', async () => {
+  const T = await import('three/webgpu')
+  const { thrusters } = await import('../src/sky/thrusters.js')
+  const body = new T.Group()
+  const jets = thrusters(body, new T.Data3DTexture(new Uint8Array(8), 2, 2, 2))
+  jets(true, 2, false)
+  const pair = body.children[0]
+  assert.ok(pair.visible)
+  assert.equal(pair.children.filter((m) => m.material.isNodeMaterial).length, 2)
+  jets(false, 2.1, false)
+  assert.ok(!pair.visible)
+})

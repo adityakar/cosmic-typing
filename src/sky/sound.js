@@ -9,9 +9,7 @@ const levels = {
   start: 0.82,
   pass: 0.28,
   boost: 0.61,
-  comet: 0.61,
   cyclone: 0.53,
-  frost: 0.62,
   hit: 0.5,
   burst: 0.44,
   latch: 0.61,
@@ -30,7 +28,6 @@ const levels = {
   motor: 0.41,
   ready: 0.42,
   rescue: 0.66,
-  gust: 0.7,
   stall: 0.39,
   win: 0.31
 }
@@ -180,7 +177,7 @@ export class AudioTrack {
     return clip
   }
 
-  engine({ speed, warning, boost, highlight: slow, phase, ready, countdown }) {
+  engine({ speed, warning, boost, highlight: slow, phase, ready, countdown, glide }) {
     const onGrid = phase === 'launch'
     if (this.enabled && (!onGrid || ready) && (!this.clips.motor || this.clips.motor.paused))
       this.play('motor', true)
@@ -190,7 +187,7 @@ export class AudioTrack {
     if (this.gains[this.track]) {
       const gain = this.gains[this.track].gain
       gain.setTargetAtTime(
-        this.volume(this.track) * (this.wordSource ? 0.19 : slow ? 0.44 : 1),
+        this.volume(this.track) * (this.wordSource ? 0.19 : slow ? 0.44 : glide ? 1.21 : 1),
         this.ctx.currentTime,
         0.08
       )

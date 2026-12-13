@@ -1,3 +1,6 @@
+import { confetti } from './confetti.js'
+import { FlightTape } from './tape.js'
+import { pickup } from './collectible.js'
 import { LAP } from './race.js'
 import * as T from 'three/webgpu'
 import { gust, balloon, particles, trail, slipstream } from './effects.js'
@@ -11,7 +14,18 @@ const idForLand = (art) =>
 const tau = Math.PI * 2
 const smooth = (t) => T.MathUtils.smoothstep(t, 0, 1)
 
-export async function createWorld(root, race, art, motion, pilot, paint, quality, signal, onLost, progress) {
+export async function createWorld(
+  root,
+  race,
+  art,
+  motion,
+  pilot,
+  paint,
+  quality,
+  signal,
+  onLost,
+  progress
+) {
   const total = 2 + idForLand(art).length + race.rivals.length
   let ready = 0
   const track = async (promise) => {
@@ -97,12 +111,22 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   const flyers = [plane, ...others.map((o) => o.obj)]
   scene.add(plane)
   const fx = powerEffects(scene, camera, race, plane, others, motion, sky.volume)
-  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[pilot]
+  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.066, 0.005, 0.48], luna: [-0.31, 0.268, 0.486] }[
+    pilot
+  ]
   const trails = [-1, 1].map((side) => trail(scene, side, wings))
   const wave = gust(scene)
+  const box = pickup(scene)
+  const tape = motion && race.cinematic && !race.school ? new FlightTape() : null
+  let priorPlace = 1
+  function projection() {
+    const v = plane.position.clone().project(camera)
+    return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }
+  }
   const chart = race.practice ? null : routeMap(root, path, race)
   const wind = slipstream(camera)
   const spray = particles(camera)
+  const ribbons = confetti(scene)
   const rescue = balloon()
   scene.add(rescue)
   others.forEach((r) => {
@@ -129,18 +153,21 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     rotor = 0
   function react(name, value) {
     fx.react(name, value)
-    if (name === 'word' || name === 'earned') passing = time
-    if (name === 'finish') {
-      passing = discharge = time
+    if (name === 'takeoff') tape?.mark('Lift-off')
+    if (name === 'impact' && value.target !== pilot) {
+      const index = race.rivals.findIndex((r) => r.key === value.target)
+      if (index >= 0 && Math.abs(race.rivals[index].distance - race.distance) < 65)
+        tape?.mark('Spinout', index + 1)
     }
+    if (name === 'word' || name === 'earned') passing = time
     if (name === 'miss') miss = time
     if (name === 'tumble' || name === 'chain') {
       rollStart = time
     }
-    if (name === 'use' && value === 'comet') discharge = time
-    if (name === 'use' && ['gust', 'freeze', 'cyclone'].includes(value)) {
+    if (name === 'use' && value === 'boost') discharge = time
+    if (name === 'use' && value === 'cyclone') {
       waveAt = time
-      waveKind = value
+      waveKind = id === 2 ? 'ice' : value
     }
   }
   function orient(object, d, angle = 0, pitch = 0) {
@@ -154,7 +181,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     frame.measure(dt)
     sun.castShadow = frame.quality > 0
     const focus = race.highlight
-    const simDt = focus ? dt / 3 : dt
+    const simDt = dt * race.timeScale
     time += Math.min(simDt, 0.1)
     const starting = race.phase === 'launch',
       approaching = race.phase === 'approach',
@@ -172,7 +199,9 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       rolled = true
     }
     const d =
-        starting || landing || rolling ? runway : race.distance - 22.48 * (1 - smooth(race.distance / 34)),
+        starting || landing || rolling
+          ? runway
+          : race.distance - 22.48 * (1 - smooth(race.distance / 34)),
       aspect = camera.aspect
     const scale = Math.min(1, aspect * 1.16)
     const boost = race.boost ? 1 : 0
@@ -244,6 +273,11 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     })
     const follow = path.at(d - 9.6, side * 0.38, 3.7 + height * 0.88)
     const target = path.at(d + 12, side * 0.46, 0.45 + height * 0.82)
+    if (motion && race.glide && !focus && race.glideLength >= 0.9) {
+      const pull = smooth(Math.sin((Math.PI * race.glide) / race.glideLength))
+      follow.lerp(path.at(d - 12.6, side * 0.38 + 2.6, 4.7 + height * 0.88), pull)
+      target.lerp(plane.position, pull * 0.32)
+    }
     if (focus) {
       const t = focus.elapsed / 1.8
       const shot = smooth(t / 0.19) * smooth((1 - t) / 0.26)
@@ -279,7 +313,12 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
       camera.position.copy(path.at(d - 9 * Math.cos(angle), 7 * Math.sin(angle), 3.6 + height * 0.9))
       target.lerp(plane.position, smooth(takeoff * 4))
     }
-    camera.fov = T.MathUtils.damp(camera.fov, (focus ? 47 : 57) + (motion ? speed * 4 + boost * 6 : 0), 4, dt)
+    camera.fov = T.MathUtils.damp(
+      camera.fov,
+      (focus ? 47 : 57) + (motion ? speed * 4 + boost * 6 : 0),
+      4,
+      dt
+    )
     camera.updateProjectionMatrix()
     camera.lookAt(target)
     if (motion) camera.rotateZ(bank * 0.24)
@@ -288,11 +327,86 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
     sun.target.position.copy(plane.position)
     sun.position.copy(plane.position).add(sunOffset)
     wind(d, motion ? 0.2 * speed + 0.6 * boost : 0, aspect)
-    spray(motion ? time - Math.max(discharge, passing) : 4, time - discharge < 1.45)
+    spray(
+      motion && race.phase === 'race' ? time - Math.max(discharge, passing) : 4,
+      time - discharge < 1.45
+    )
+    if (motion && rolling) ribbons(race.rollout, path, race.approachTime)
     if (motion && !takeoff)
       trails.forEach((update) => update(plane, simDt, speed, race.streak >= 3 || boost, time))
+    box(race, d, path, camera, time, motion)
     fx.draw(time)
+    if (tape && !tape.finished) {
+      if (race.phase === 'race' && d % LAP > 379 && d % LAP < 407) tape.mark('Water skim')
+      if (priorPlace > race.place && race.phase === 'race' && d > 110) tape.mark('Overtake')
+      priorPlace = race.place
+      tape.record(dt, () => ({
+        d,
+        time,
+        rotor,
+        rollout: race.rollout,
+        poses: flyers.map((o, i) => ({
+          visible: o.visible,
+          p: o.position.clone(),
+          q: o.quaternion.clone(),
+          boost: !!race.racers[i].boost,
+          shield: !!race.racers[i].shield
+        }))
+      }))
+      if (race.done) tape.finish()
+    }
     renderFrame()
+  }
+  function playback(seconds, shift = 0) {
+    const shot = tape?.play(seconds)
+    if (!shot) return
+    spray(4, false)
+    wind(0, 0, camera.aspect)
+    const { a, b, mix, t, index, subject } = shot
+    const lerp = (x, y) => T.MathUtils.lerp(x, y, mix)
+    const d = lerp(a.d, b.d)
+    const clock = lerp(a.time, b.time)
+    flyers.forEach((obj, i) => {
+      const u = a.poses[i],
+        v = b.poses[i]
+      obj.visible = u.visible
+      obj.position.lerpVectors(u.p, v.p, mix)
+      obj.quaternion.slerpQuaternions(u.q, v.q, mix)
+    })
+    player.spin?.(lerp(a.rotor, b.rotor))
+    others.forEach((o) => o.spin?.(clock))
+    const target = flyers[subject].visible ? flyers[subject] : plane
+    const ahead = path.tangent(d)
+    const side = new T.Vector3().crossVectors(ahead, new T.Vector3(0, 1, 0)).normalize()
+    const angle = (index % 2 ? 1 : -1) * (0.86 + 1.38 * t)
+    const radius = (camera.aspect < 1 ? 11 : 8.4) * (shift ? 1.25 : 1)
+    camera.position
+      .copy(target.position)
+      .addScaledVector(side, Math.sin(angle) * radius)
+      .addScaledVector(ahead, Math.cos(angle) * radius)
+    camera.position.y += 1.6 + Math.sin(t * Math.PI) * 1.3
+    camera.fov = 48
+    camera.clearViewOffset()
+    camera.lookAt(target.position)
+    if (shift)
+      camera.setViewOffset(
+        root.clientWidth,
+        root.clientHeight,
+        root.clientWidth * shift,
+        0,
+        root.clientWidth,
+        root.clientHeight
+      )
+    camera.updateProjectionMatrix()
+    sky.draw(clock, frame.quality, flyers)
+    course(clock, d, frame.quality)
+    sun.target.position.copy(target.position)
+    sun.position.copy(target.position).add(sunOffset)
+    ribbons(a.rollout, path, race.approachTime)
+    if (a.rollout >= 0.125) fx.contact(a.rollout, wheels[pilot].contact, here.y + groundHeight)
+    fx.playback(clock, a.poses)
+    renderFrame()
+    return shot.title
   }
   function renderFrame() {
     const cinematicLight = post && frame.state.post && frame.quality > 0
@@ -320,7 +434,7 @@ export async function createWorld(root, race, art, motion, pilot, paint, quality
   try {
     draw(0)
     frame.onResize(renderFrame)
-    return { draw, react, dispose }
+    return { draw, react, dispose, projection, playback: tape ? playback : null }
   } catch (error) {
     dispose()
     throw error

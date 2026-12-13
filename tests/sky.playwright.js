@@ -58,6 +58,8 @@ async (page) => {
   await page.waitForSelector('#standin', { state: 'hidden' })
   await page.click('#ready')
   await press('Enter')
+  await page.click('#skipSchool')
+  await page.click('#startNow')
   await page.waitForSelector('#scene canvas')
   await page.waitForSelector('#target')
   check((await prompt()) === 'launch', 'unexpected first prompt')
@@ -109,11 +111,17 @@ async (page) => {
     let landed = false
     let awards = 0,
       choices = 0
-    const limit = Date.now() + 150000
+    const limit = Date.now() + 240000
     while (!(await page.locator('#next').isVisible()) && Date.now() < limit) {
-      if (await page.locator('#instructions').isHidden()) {
-        await page.waitForSelector('#next')
-        break
+      if (await page.locator('#picks').isVisible()) {
+        check(level !== 1, 'Unexpected free power in Canyon')
+        if (choices++ % 2) await press('ArrowRight')
+        else await page.click('.powerCard:first-child')
+        continue
+      }
+      if (!(await page.locator('#target').count())) {
+        await page.waitForTimeout(90)
+        continue
       }
       if (await page.locator('#item').isEnabled()) {
         check((await page.locator('#item').innerText()).includes('READY!'), 'missing ready indicator')
@@ -122,7 +130,12 @@ async (page) => {
         awards++
       }
       const fork = await page.locator('#second').count()
-      let word = fork && choices++ % 2 ? await page.locator('#second').textContent() : await prompt()
+      if (fork) {
+        check(level === 1, 'Unexpected typing fork')
+        await page.click('[data-choice="' + (choices++ % 2) + '"]')
+        check(await page.locator('#item').isDisabled(), 'Tapping gave an unearned power')
+      }
+      let word = await prompt()
       if (word.includes('_')) {
         check(level === 2, 'unexpected spelling prompt')
         word = dictionary[await page.locator('#context').textContent()]
@@ -155,6 +168,14 @@ async (page) => {
         'empty notebook'
       )
     } else check((await page.locator('#homeBtn').innerText()).trim() === 'Home', 'missing Home button')
+    if (level === 0 && (await page.locator('#watch').count())) {
+      await page.click('#watch')
+      await page.waitForSelector('#replayStrip button')
+      await page.waitForTimeout(1500)
+      await press('Escape')
+      await page.waitForTimeout(300)
+      check(await page.locator('#next').isVisible(), 'Escape skipped results')
+    }
     results.push({ awards, choices, text: await page.locator('dialog').innerText() })
     await press('Enter')
   }

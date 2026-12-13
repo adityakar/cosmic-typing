@@ -5,6 +5,9 @@ import { readBook } from './spelling.js'
 import './race.css'
 import './briefing.css'
 import './bee.css'
+import './joy.css'
+import { wings } from './lessons.js'
+import { flyToSlot, letterShower } from './rewards.js'
 import './welcome.css'
 import { welcome } from './welcome.js'
 import { classPicker, briefing } from './briefing.js'
@@ -34,6 +37,8 @@ let prefs = {
   mode: 'rookie',
   laps: 2,
   cinematic: true,
+  invited: false,
+  wings: false,
   quality: 'auto',
   sound: true,
   fullscreen: true,
@@ -44,6 +49,7 @@ let prefs = {
   keys: matchMedia('(pointer:coarse)').matches
 }
 const overridden = new Set()
+const usedPowers = new Set()
 let book = {},
   best = [],
   paint = 0,
@@ -66,6 +72,8 @@ try {
     if (['auto', 'low', 'high', 'ultra'].includes(saved.prefs?.quality))
       prefs.quality = saved.prefs.quality
     book = readBook(saved.book)
+    if (Array.isArray(saved.usedPowers))
+      for (const value of saved.usedPowers) if (Object.hasOwn(items, value)) usedPowers.add(value)
     best = importRecords(saved)
     if (typeof saved.pilot === 'string' && canFly(saved.pilot, best)) pilot = saved.pilot
     if (Number.isInteger(saved.paint) && unlocked(saved.paint, best)) paint = saved.paint
@@ -77,7 +85,15 @@ function save() {
   try {
     localStorage.setItem(
       'sky-sprint-v1',
-      JSON.stringify({ version: 2, prefs: savedPrefs, best, paint, pilot, book })
+      JSON.stringify({
+        version: 2,
+        prefs: savedPrefs,
+        best,
+        paint,
+        pilot,
+        book,
+        usedPowers: [...usedPowers]
+      })
     )
   } catch {}
 }
@@ -122,7 +138,9 @@ screenButton.onclick = async () => {
 function controls() {
   displayControl()
   document.body.classList.toggle('still', !prefs.motion)
-  $('hangar').hidden = home.hidden
+  $('school').hidden = $('hangar').hidden = home.hidden
+  $('school').innerHTML = wings + '<span>Flight School</span>'
+  $('school').classList.toggle('graduate', prefs.wings)
   $('sound').innerHTML = icon(prefs.sound ? 'sound' : 'mute')
   $('sound').setAttribute('aria-pressed', String(prefs.sound))
   $('options').innerHTML = icon(home.hidden ? 'pause' : 'settings')
@@ -196,8 +214,8 @@ function settings() {
     <div id="guide" hidden>
     <img class="pilot" src="/static/sky/fox-front.webp" alt="">
     <p>Type the words to fly. Each letter adds thrust. Slow down for too long and a rescue balloon will take you back to a checkpoint.</p>
-    <p>Beat the timer to pocket an item. Choose the first letter of either word at a fork. Longer words earn stronger powers. Press Space or tap the item to use it.</p>
-    <p>Protect your lead with a shield or flares. A Star Rocket chases the pilot ahead. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
+    <p>Three words earn a power. Tap a card or press ← or →. In Sunset Canyon, pick a card and type its word before time runs out. Longer words earn stronger powers.</p>
+    <p>Tap your gold button or press Space. Boost speeds you up. Shield blocks one hit. Star Rocket spins one pilot ahead. Cyclone spins both rivals. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
     <p>Choose 1–5 laps. Type launch during the countdown. Get it right before GO without a mistake for a Perfect Launch boost! Type land on approach. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
     <p>In Aurora Peaks, listen and spell the whole word using Indian English spellings. Press ← to hear it again or → for a letter. After three clean spellings, earn a boost. Replay as often as you like.</p>
     <p>Use ← → to pick a course and Esc to pause.</p>
@@ -351,22 +369,46 @@ window.addEventListener('keydown', (e) => {
 let flight, world, instruments, frame, load
 let previousTick = 0,
   idle = 0
-async function launch() {
+function offerSchool() {
+  panel.innerHTML =
+    '<button class="round close" aria-label="Close">' +
+    icon('close') +
+    '</button><div class="schoolIntro">' +
+    wings +
+    '<h2 id="heading">Flight School</h2><p>Learn to fly, collect a boost and try your shield with a friendly pilot.</p><p>One lap · No losing</p>' +
+    '<button id="lesson" class="gold">Fly with Kit</button><button id="skipSchool" class="blue">Skip to race</button></div>'
+  panel.querySelector('.close').onclick = () => panel.close()
+  $('lesson').onclick = () => launch(true)
+  $('skipSchool').onclick = () => launch()
+  panel.showModal()
+}
+$('school').onclick = offerSchool
+function play() {
+  if (!prefs.invited && !best.some((row) => row?.stars)) offerSchool()
+  else launch()
+}
+async function launch(lesson = false) {
+  const school = lesson === true
+  prefs.invited = true
+  save()
   cleanup()
   document.activeElement?.blur()
-  const current = (flight = new Race(id, prefs.mode, pilot, best[id]?.recent, {
+  const course = school ? 0 : id
+  const avatar = school ? 'fox' : pilot
+  const current = (flight = new Race(course, prefs.mode, avatar, best[course]?.recent, {
+    school,
     book,
     laps: prefs.laps,
     cinematic: prefs.cinematic && prefs.motion
   }))
   home.hidden = true
   game.hidden = false
-  instruments = makeHud(game, flight, prefs.keys, pilot, type, use, help)
+  instruments = makeHud(game, flight, prefs.keys, avatar, type, use, help, choose)
   controls()
   audio.configure(prefs)
-  audio.music(['soar', 'sunset', 'aurora'][id])
+  audio.music(['soar', 'sunset', 'aurora'][course])
   if (flight.bee) audio.prepareWords(flight.bee.level)
-  const intro = briefing(game, id, prefs.mode, flight.laps)
+  const intro = briefing(game, course, flight.mode, flight.laps, prefs.keys, school)
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   if (flight !== current) return
   const controller = (load = new AbortController())
@@ -391,10 +433,10 @@ async function launch() {
         createWorld(
           $('scene'),
           current,
-          routes[id].art,
+          routes[course].art,
           prefs.motion,
-          pilot,
-          paint,
+          avatar,
+          school ? 0 : paint,
           prefs.quality,
           controller.signal,
           lost,
@@ -415,11 +457,13 @@ async function launch() {
     clearTimeout(timer)
   }
   if (current !== flight) return
+  await intro.wait(controller.signal)
+  if (flight !== current) return
   intro.close()
   previousTick = performance.now()
   if (!flight.paused) {
     audio.play('start')
-    audio.say('launch')
+    audio.say(school ? 'school' : flight.bee ? 'beeLaunch' : 'launch')
   }
   frame = requestAnimationFrame(tick)
 }
@@ -464,8 +508,20 @@ function help(action) {
   react()
   instruments.draw()
 }
+function choose(index) {
+  if (flight?.choose(index)) {
+    idle = 0
+    react()
+    instruments.draw()
+  }
+}
 function use() {
+  const used = flight?.held
   if (flight?.use()) {
+    if (!usedPowers.has(used)) {
+      usedPowers.add(used)
+      save()
+    }
     react()
     instruments.draw()
   }
@@ -487,12 +543,15 @@ function react() {
         break
       case 'spelled':
         audio.endWord()
+        if (flight.bee.streak && flight.bee.streak % 3 === 0 && flight.glide >= 1.2)
+          audio.say(['lovely', 'well', 'great'][(flight.bee.streak / 3 - 1) % 3])
         save()
         break
       case 'spellingStreak':
         notice(value + ' clean spellings!', 1.15)
         break
       case 'word':
+        letterShower(flight.lastWord, world?.projection)
         audio.play('pass')
         break
       case 'starter':
@@ -509,7 +568,7 @@ function react() {
         break
       case 'approach':
         audio.endWord()
-        audio.say('landing', true)
+        audio.say(flight.bee || flight.school ? 'beeLand' : 'landing', true)
         break
       case 'touchdown':
         audio.play('touchdown')
@@ -518,51 +577,54 @@ function react() {
         audio.play('rush')
         break
       case 'ignite':
-        if (value.source === pilot || value.target === pilot) audio.play('ignition')
+        if (value.source === flight.pilot || value.target === flight.pilot) audio.play('ignition')
         break
       case 'go':
         if (flight.phase !== 'launch') notice('GO!', 0.65)
         break
       case 'offer':
-        if (value === 2 && flight.bonusIndex === 1) audio.say('fork')
+        if (flight.bonusIndex === 1) audio.say(prefs.keys ? 'forktap' : 'forkkey')
+        break
+      case 'coach':
+        audio.say(value, true)
+        break
+      case 'choice':
+        audio.play('ready')
+        if (flight.school || flight.bonusIndex === 1)
+          audio.say(flight.school ? 'choose' : prefs.keys ? 'choosetap' : 'choosekey', true)
         break
       case 'earned':
         audio.play('ready')
-        if (flight.pickups === 1) audio.say(prefs.keys ? 'tap' : 'pickup')
+        flyToSlot(value)
+        if (flight.school || !usedPowers.has(value)) {
+          audio.say(value + (prefs.keys ? 'tap' : 'key'), true)
+          if (!flight.school && flight.mode === 'rookie') flight.rest(Math.max(flight.glide, 3.5))
+        }
         notice(items[value].name + ' ready!')
         break
       case 'use':
-        if (value !== 'rocket' && value !== 'flares') audio.play(value === 'freeze' ? 'frost' : value)
+        if (value !== 'rocket') audio.play(value)
         notice(items[value].name + '!')
         break
       case 'launch':
-        if (value.source === pilot) audio.play('latch')
-        if (value.target === pilot) audio.say('rocket', true)
+        if (value.source === flight.pilot) audio.play('latch')
+        if (value.target === flight.pilot && !flight.school) audio.say('rocket', true)
         break
       case 'impact':
       case 'absorb':
       case 'decoy': {
-        const self = value.target === pilot
+        const self = value.target === flight.pilot
         if (name === 'decoy' && self) audio.say('decoy', true)
         if (name === 'impact') audio.play(value.kind === 'rocket' ? 'hit' : 'burst')
         else audio.play(name === 'absorb' ? 'repel' : 'flares')
         if (!self)
           feedback.push(
             pilots[value.target].name +
-              (name === 'absorb'
-                ? ' blocked'
-                : name === 'decoy'
-                  ? ' dodged'
-                  : value.kind === 'freeze'
-                    ? ' frozen'
-                    : ' spun out')
+              (name === 'absorb' ? ' blocked' : name === 'decoy' ? ' dodged' : ' spun out')
           )
         else if (name === 'decoy') notice('Rocket dodged!')
         break
       }
-      case 'flares':
-        if (value === pilot) audio.play('flares')
-        break
       case 'chain':
         audio.play('combo')
         notice('Overdrive!')
@@ -571,17 +633,13 @@ function react() {
         audio.play('stall')
         audio.say('danger')
         break
-      case 'attack':
-        audio.note(-1)
-        audio.note(0, 0.15)
-        audio.say('incoming', true)
-        break
       case 'block':
-        notice(value === 'rocket' ? 'Rocket blocked!' : 'Gust blocked!')
+        if (flight.school) audio.say('guarded', true)
+        notice('Rocket blocked!')
         break
       case 'tumble':
         audio.play('spin')
-        notice(value === 'rocket' ? 'Rocket hit!' : 'Caught in a gust!')
+        notice('Spinout!')
         break
       case 'rescue':
         audio.play('rescue')
@@ -599,7 +657,50 @@ function react() {
   if (feedback.length) instruments.notice(feedback.join(' · ') + '!')
   flight.events.length = 0
 }
+let showing = false
+function resetReplay() {
+  showing = false
+  panel.classList.remove('cinema')
+  game.classList.remove('recap')
+  $('replayStrip')?.remove()
+}
+function highlights(full) {
+  if (!world?.playback || !flight?.done) return
+  cancelAnimationFrame(frame)
+  resetReplay()
+  showing = full
+  if (full) panel.close()
+  else panel.classList.add('cinema')
+  game.classList.add('recap')
+  const strip = document.createElement('div')
+  strip.id = 'replayStrip'
+  strip.innerHTML = '<strong></strong>' + (full ? '<button class="gold">Results</button>' : '')
+  game.append(strip)
+  const current = flight
+  function end() {
+    cancelAnimationFrame(frame)
+    resetReplay()
+    if (full && !panel.open && current === flight) {
+      panel.showModal()
+      panel.scrollTop = 0
+    }
+  }
+  if (full) strip.querySelector('button').onclick = end
+  const start = performance.now()
+  function update(now) {
+    if (flight !== current) return
+    const title = world?.playback((now - start) / 1000, full ? 0 : 0.21)
+    if (!title) {
+      end()
+      return
+    }
+    if (strip.firstChild.textContent !== title) strip.firstChild.textContent = title
+    frame = requestAnimationFrame(update)
+  }
+  frame = requestAnimationFrame(update)
+}
 function cleanup() {
+  resetReplay()
   cancelAnimationFrame(frame)
   panel.close()
   // Preserve the content while the native closing animation runs.
@@ -625,13 +726,13 @@ function pause() {
   flight.paused = true
   flight.highlight = null
   audio.stop()
-  panel.innerHTML = `<h2 id="heading">Race paused</h2><p>${routes[id].name} · Lap ${flight.lap} of ${flight.laps}</p>
+  panel.innerHTML = `<h2 id="heading">${flight.school ? 'Flight School' : 'Race paused'}</h2><p>${routes[flight.id].name} · Lap ${flight.lap} of ${flight.laps}</p>
  <img class="pilot" src="/static/sky/${pilot}-front.webp" alt="">
- <p>${flight.bee ? 'Listen and spell the whole word. Replay the sound or use Hint for help.' : 'Type to keep your lift. Beat the timer to earn an item. Tap it or press Space to use it.'}</p>
+ <p>${flight.bee ? 'Listen and spell the whole word. Replay the sound or use Hint for help.' : 'Type to keep your lift. Choose a power, then tap the gold button or press Space.'}</p>
  <button class="gold" id="resume">Resume</button><button class="blue" id="restart">Start over</button>
  <button class="blue homeKey" id="homeBtn">${icon('home')} Home</button>`
   $('resume').onclick = resume
-  $('restart').onclick = launch
+  $('restart').onclick = () => launch(flight.school)
   $('homeBtn').onclick = back
   panel.showModal()
 }
@@ -641,11 +742,13 @@ function resume() {
   previousTick = performance.now()
   flight.paused = false
   audio.configure(prefs)
-  audio.music(['soar', 'sunset', 'aurora'][id])
+  audio.music(['soar', 'sunset', 'aurora'][flight.id])
   if (flight.bee?.entry) audio.pronounce(flight.bee)
+  if (flight.school && flight.held) audio.say(flight.held + (prefs.keys ? 'tap' : 'key'), true)
   document.activeElement?.blur()
 }
 function storeFinish() {
+  if (flight.school) return
   const score = flight.stats()
   const old = best[id]
   const previous = old?.byLaps?.[flight.laps] ?? (!old?.byLaps && flight.laps === 2 ? old : null)
@@ -679,6 +782,19 @@ function reportCard(bee) {
 function finish() {
   audio.stop()
   audio.play('win')
+  if (flight.school) {
+    prefs.wings = true
+    save()
+    panel.innerHTML =
+      '<div class="schoolIntro">' +
+      wings +
+      '<h2 id="heading">Junior Pilot Wings!</h2><p>You can fly, glide, boost and block a hit.</p><button class="gold" id="startRace">Race now</button><button class="blue" id="homeBtn">Home</button></div>'
+    $('startRace').onclick = () => launch()
+    $('homeBtn').onclick = back
+    audio.say('wing', true)
+    panel.showModal()
+    return
+  }
   const { score, newPaint, isBest } = flight.result
   const personal = best[id].byLaps[flight.laps]
   const current = flight
@@ -697,7 +813,7 @@ function finish() {
         ? 'Practice complete!'
         : ['', 'First place!', 'Second place!', 'Third place!'][flight.place]
       panel.innerHTML = `
-      <div class="awards">${stars(score.stars)}</div>
+      <div class="awards">${stars(score.stars)}${world?.playback ? '<button id="watch">▶ Replay</button>' : ''}</div>
       <h2 id="heading">${title}</h2>
       <div class="finalScore">${score.score.toLocaleString('en')} pts</div>
       <div class="score"><b>${score.wpm}<small>WPM</small></b><b>${score.accuracy}%<small>Accuracy</small></b><b>${flight.bestStreak}<small>Best streak</small></b></div>
@@ -717,6 +833,7 @@ function finish() {
           audio.note(4)
           save()
         }
+      if ($('watch')) $('watch').onclick = () => highlights(true)
       if (!document.hidden) audio.say('finish')
       $('next').onclick =
         id === 2
@@ -729,6 +846,7 @@ function finish() {
       if ($('homeBtn')) $('homeBtn').onclick = back
       panel.showModal()
       panel.scrollTop = 0
+      if (world?.playback && window.innerWidth > 1100 && window.innerHeight > 760) highlights(false)
       if (prefs.motion) [0, 2, 4].forEach((n, i) => audio.note(n, i * 0.16))
     },
     prefs.motion ? 650 : 300
@@ -737,7 +855,10 @@ function finish() {
 
 $('sound').addEventListener('click', () => {
   if (!home.hidden) menuSound()
-  else {
+  else if (flight?.school && flight.held && prefs.sound) {
+    audio.configure(prefs)
+    audio.say(flight.held + (prefs.keys ? 'tap' : 'key'), true)
+  } else {
     audio.configure(prefs)
     if (flight?.bee) {
       audio.prepareWords(flight.bee.level)
@@ -747,7 +868,7 @@ $('sound').addEventListener('click', () => {
   }
 })
 $('options').onclick = () => (flight ? pause() : settings())
-$('play').onclick = launch
+$('play').onclick = play
 $('hangar').onclick = hangar
 function loseFocus() {
   pause()
@@ -769,10 +890,27 @@ panel.addEventListener('cancel', (e) => {
   else resume()
 })
 window.addEventListener('keydown', (e) => {
+  if (showing && e.key === 'Escape') {
+    e.preventDefault()
+    $('replayStrip')?.querySelector('button')?.click()
+    return
+  }
   if (!flight || panel.open || flight.done) return
   if (e.key === 'Escape' && !e.repeat) {
     e.preventDefault()
     pause()
+  }
+  if ($('loading')) {
+    if (e.key === 'Enter' && !e.repeat && !$('startNow').hidden) $('startNow').click()
+    return
+  }
+  if (flight.choice || flight.options.length === 2) {
+    const i = ['ArrowLeft', '1'].includes(e.key) ? 0 : ['ArrowRight', '2'].includes(e.key) ? 1 : -1
+    if (i >= 0 && !e.repeat) {
+      e.preventDefault()
+      choose(i)
+      return
+    }
   }
   if (flight.bee?.entry && !e.repeat && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault()

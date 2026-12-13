@@ -4,53 +4,46 @@ import { pilots } from './flight.js'
 
 export const LAP = 960
 export const classes = {
-  practice: { name: 'Practice', pace: 10, idle: Infinity },
-  rookie: { name: 'Rookie', pace: 11, idle: 4.5 },
-  racer: { name: 'Racer', pace: 18, idle: 3.35 },
-  ace: { name: 'Ace', pace: 26, idle: 2.7 }
+  practice: { name: 'Practice', pace: 10, idle: Infinity, speed: 0.65, glide: 2, pick: 8 },
+  rookie: { name: 'Rookie', pace: 11, idle: 7, speed: 0.65, glide: 2, pick: 8 },
+  racer: { name: 'Racer', pace: 18, idle: 5, speed: 0.85, glide: 1, pick: 6 },
+  ace: { name: 'Ace', pace: 26, idle: 3, speed: 1, glide: 0.4, pick: 4 }
 }
 
 export const items = {
-  boost: { name: 'Boost', power: 1, description: 'A burst of speed' },
-  shield: { name: 'Shield', power: 1, description: 'Block one hit' },
-  flares: { name: 'Flares', power: 1, description: 'Divert a rocket' },
-  rocket: { name: 'Star Rocket', power: 2, description: 'Chase the next rival' },
-  gust: { name: 'Gust', power: 1, description: 'Spin one rival' },
-  cyclone: { name: 'Cyclone', power: 2, description: 'Spin both rivals' },
-  comet: { name: 'Comet', power: 2, description: 'Long boost + shield' },
-  freeze: { name: 'Frost', power: 2, description: 'Slow both rivals' }
+  boost: { name: 'Boost', role: 'Speed', description: 'Speed past rivals', power: 1 },
+  shield: { name: 'Shield', role: 'Defence', description: 'Block one hit', power: 1 },
+  rocket: { name: 'Star Rocket', role: 'Attack', description: 'Spin the pilot ahead', power: 2 },
+  cyclone: { name: 'Cyclone', role: 'Attack', description: 'Spin both rivals', power: 2 }
 }
-
-const zip = ['zip', 'boost'],
-  comet = ['comet', 'comet'],
-  guard = ['guard', 'shield']
-const flare = ['flare', 'flares'],
+const boost = ['zip', 'boost'],
+  guard = ['guard', 'shield'],
   rocket = ['rocket', 'rocket'],
-  gust = ['puff', 'gust']
-const cyclone = ['cyclone', 'cyclone'],
-  frost = ['freeze', 'freeze']
-
-// Cycle position-specific offers so a string of unlucky rolls can't deny a defense.
-// Index zero is the solo practice pool. Choices share a clock and distinct initials.
+  cyclone = ['cyclone', 'cyclone']
+// Sunset's long route also makes the boost or shield last longer.
 const decks = [
   [
-    [zip, comet],
-    [['jet', 'boost']],
-    [
-      ['dash', 'boost'],
-      ['rainbow', 'comet']
-    ]
+    [boost, ['protect', 'shield']],
+    [guard, ['turbojet', 'boost']]
   ],
   [
-    [guard, ['rainbow', 'comet']],
-    [flare],
-    [zip, ['rainbow', 'comet']],
-    [flare, ['comets', 'comet']],
-    [guard],
-    [gust, cyclone]
+    [guard, cyclone],
+    [boost, ['protect', 'shield']],
+    [guard, ['turbojet', 'boost']],
+    [boost, cyclone]
   ],
-  [[zip, rocket], [guard], [flare, ['comets', 'comet']], [gust, frost], [rocket], [zip, cyclone]],
-  [[zip, rocket], [gust], [['dash', 'boost'], frost], [gust, cyclone], [rocket], [guard, rocket]]
+  [
+    [boost, rocket],
+    [guard, rocket],
+    [boost, cyclone],
+    [guard, rocket]
+  ],
+  [
+    [boost, rocket],
+    [guard, rocket],
+    [boost, rocket],
+    [boost, cyclone]
+  ]
 ]
 export function offer(position, index) {
   const deck = decks[position]
@@ -95,9 +88,13 @@ export class Race {
   held = null
   shots = []
   attacks = 0
-  flares = 0
+  glide = 0
+  glideLength = 0
+  choice = null
+  pickTime = 0
+  due = false
+  dodge = false
   immune = 0
-  incoming = 0
   shield = 0
   boost = 0
   spin = 0
@@ -107,7 +104,13 @@ export class Race {
   listening = 0
   events = []
 
-  constructor(id, mode, pilot, recent, { laps = 2, cinematic = true, book } = {}) {
+  constructor(id, mode, pilot, recent, { laps = 2, cinematic = true, book, school = false } = {}) {
+    this.school = school
+    if (school) {
+      laps = 1
+      mode = 'practice'
+      id = 0
+    }
     this.laps = Number.isInteger(laps) && laps >= 1 && laps <= 5 ? laps : 2
     this.length = this.laps * LAP
     this.cinematic = cinematic
@@ -125,7 +128,8 @@ export class Race {
     this.pilot = pilot
     this.key = pilot
     this.rescueTime = pilot === 'fox' ? 1.85 : 2.4
-    this.practice = mode === 'practice'
+    this.practice = mode === 'practice' && !school
+    this.cruise *= classes[mode].speed
     const base = classes[mode].pace
     this.pace = bound(recent || base, base * 0.84, base * 1.24)
     this.rivals = this.practice
@@ -138,14 +142,12 @@ export class Race {
             speed: 0,
             lane: i ? 1 : -1,
             spin: 0,
-            freeze: 0,
             boost: 0,
             shield: 0,
-            flares: 0,
             immune: 0,
             counter: null,
             reaction: i ? 0.52 : 0.16,
-            nextMove: 9 + i * 6,
+            nextMove: (mode === 'rookie' ? 18 : 9) + i * 7,
             move: 0,
             finished: false
           }))
@@ -164,13 +166,14 @@ export class Race {
     return Math.max(0, this.deadline - this.time)
   }
   get timed() {
-    return !!this.options[0].item
+    return !!this.options[0]?.item
   }
   takeoff() {
     this.phase = 'race'
     this.ready = false
     this.lastHit = this.time
     this.emit('takeoff')
+    if (this.school) this.emit('coach', 'thrust')
     this.next()
   }
 
@@ -185,40 +188,66 @@ export class Race {
     if (this.active && this.bee?.entry) this.emit('speak', this.bee.entry)
   }
 
+  get resting() {
+    return !!(this.glide || this.choice || (this.school && this.held))
+  }
+  get pickupAhead() {
+    return !!this.glide && this.due && !this.held && this.length - this.distance > 190
+  }
+  award(item, strong = false) {
+    this.held = item
+    this.strong = strong
+    this.pickups++
+    this.emit('earned', item)
+  }
+  choose(index) {
+    if (!this.active || this.phase !== 'race') return false
+    if (this.choice?.[index]) {
+      const item = this.choice[index]
+      this.choice = null
+      this.pickTime = 0
+      this.award(item)
+      this.rest(0.88)
+      return true
+    }
+    if (!this.timed || this.options.length !== 2 || !this.options[index]) return false
+    const selected = this.options[index]
+    this.lane = selected.lane
+    this.options = [selected]
+    return true
+  }
+  rest(seconds) {
+    this.listening = 0
+    this.options = []
+    this.duration = this.deadline = this.offset = 0
+    this.glide = this.glideLength = seconds
+    this.lastHit = this.time
+    this.hint = this.warning = false
+    this.vertical = Math.max(0, this.vertical)
+  }
   next() {
     this.offset = 0
-    this.dirty = false
-    this.hint = false
-    this.duration = 0
-    this.deadline = 0
-    this.listening = 0
-    const interval = this.id === 2 ? 4 : 3
-    if (!this.held && this.words % interval === interval - 1) {
-      const i = this.bonusIndex++
-      const position = this.practice ? 0 : this.place
-      const premium =
-        position < 2
-          ? [
-              [guard, ['comets', 'comet']],
-              [flare, ['comets', 'comet']],
-              [zip, comet]
-            ]
-          : [
-              [zip, cyclone],
-              [gust, frost],
-              [flare, rocket]
-            ]
-      const pair = this.bee?.streak >= 3 ? premium[i % premium.length] : offer(position, i)
-      this.options = pair.map(([word, item], j) => ({
-        word,
-        item,
-        lane: pair.length === 1 ? 0 : j ? 1 : -1
-      }))
-      this.duration =
-        1.3 + (((pair.at(-1)[0].length - 0.45) * 12) / this.pace) * (this.lap > 1 ? 0.89 : 1)
-      this.deadline = this.time + this.duration
-      this.emit('offer', this.options.length)
-    } else if (this.bee) {
+    this.dirty = this.hint = false
+    this.duration = this.deadline = this.listening = 0
+    this.lastHit = this.time
+    if (this.school && this.held) return
+    if (this.due && !this.held && (this.school || this.length - this.distance > 165)) {
+      this.due = false
+      const pair = offer(this.practice || this.school ? 0 : this.place, this.bonusIndex++)
+      if (this.id === 1) {
+        this.options = pair.map(([word, item], j) => ({ word, item, lane: j ? 1 : -1, strong: j === 1 }))
+        this.duration = 2.1 + (pair[1][0].length * 12) / this.pace
+        this.deadline = this.time + this.duration
+        this.emit('offer', 2)
+      } else {
+        this.choice = pair.map((choice) => choice[1])
+        this.pickTime = classes[this.mode].pick
+        this.emit('choice')
+      }
+      return
+    }
+    this.due = false
+    if (this.bee) {
       const entry = this.bee.next()
       this.options = [{ word: entry.word }]
       this.listening = entry.duration / 1000 + 0.16
@@ -227,7 +256,22 @@ export class Race {
       const difficulty = Number(this.lap > 1) + Number(this.mode === 'ace') + this.id
       const bag = sets[Math.min(3, difficulty + Number(this.words % 5 === 3))]
       let word = this.words === 0 && this.id === 0 ? 'sun' : bag[Math.floor(Math.random() * bag.length)]
-      if (word === this.options?.[0]?.word) word = bag[(bag.indexOf(word) + 1) % bag.length]
+      if (word === this.lastWord) word = bag[(bag.indexOf(word) + 1) % bag.length]
+      if (this.school)
+        word = [
+          'sun',
+          'sky',
+          'fly',
+          'sea',
+          'wing',
+          'cloud',
+          'wind',
+          'air',
+          'bird',
+          'loop',
+          'jet',
+          'hill'
+        ][this.words % 12]
       this.options = [{ word }]
     }
   }
@@ -253,6 +297,7 @@ export class Race {
       }
       return
     }
+    if (this.resting) return
     const selected = this.options.find((o) => o.word[this.offset] === key)
     if (!selected) {
       if (this.threat?.dodge) this.threat.dodge = 3
@@ -279,7 +324,7 @@ export class Race {
     this.warning = false
     if (this.threat?.dodge && --this.threat.dodge === 0) {
       this.dodgeLap = this.lap
-      this.protect(this, 'flares')
+      this.dodge = true
     }
     this.hits++
     this.power = Math.min(1.32, this.power + (this.highlight ? 4 : 12) / (2.65 * this.pace))
@@ -303,12 +348,24 @@ export class Race {
       this.boost = Math.max(this.boost, 1.4)
       this.emit('chain')
     }
-    if (this.timed && this.remaining > 0) {
-      this.held = selected.item
-      this.pickups++
-      this.emit('earned', this.held)
+    const typedFork = this.timed
+    if (typedFork && this.remaining > 0) this.award(selected.item, selected.strong)
+    this.lastWord = selected.word
+    this.due =
+      !this.held &&
+      (this.school ? this.words === 3 : this.id === 1 ? this.words % 3 === 2 : this.words % 3 === 0)
+    const coast = Math.abs((this.distance % LAP) - 370) < 60
+    const scenic = coast || this.highlight
+    let hold = classes[this.mode].glide * (this.bee ? 1.25 : 1) + (scenic ? 0.65 : 0)
+    if (this.school) {
+      if (this.words === 1) {
+        this.emit('coach', 'glide')
+        hold = 3
+      }
+      if (this.words === 5 && this.pickups === 1)
+        this.award(this.firstPower === 'shield' ? 'boost' : 'shield')
     }
-    this.next()
+    this.rest(hold)
   }
 
   get threat() {
@@ -325,11 +382,8 @@ export class Race {
       .sort((a, b) => a.distance - b.distance)
   }
 
-  protect(racer, item) {
-    if (item === 'flares') {
-      racer.flares = 8
-      this.emit('flares', racer.key)
-    } else racer.shield = item === 'comet' ? 7 : racer === this ? 14 : 4
+  protect(racer) {
+    racer.shield = racer === this ? 14 : 4
   }
 
   fire(source, target) {
@@ -345,20 +399,14 @@ export class Race {
       this.shots.some((s) => s.target === target.key)
     )
       return false
-    if (target === this && (this.incoming || this.attacks >= Math.max(2, this.laps))) return false
-    const duration = target === this ? 3.2 : 2.1
+    if (target === this && this.attacks >= Math.max(2, this.laps)) return false
+    const duration = target === this ? (this.mode === 'rookie' ? 4.5 : 3.2) : 2.1
     const shot = { source: source.key, target: target.key, duration, left: duration }
     this.shots.push(shot)
     if (target === this) {
       this.attacks++
       // One emergency dodge per lap if the inventory has no defensive power.
-      if (
-        this.shield <= duration &&
-        !this.flares &&
-        !['shield', 'flares', 'comet'].includes(this.held) &&
-        this.dodgeLap !== this.lap
-      )
-        shot.dodge = 3
+      if (this.shield <= duration && this.held !== 'shield' && this.dodgeLap !== this.lap) shot.dodge = 3
     }
     this.emit('launch', shot)
     return true
@@ -368,8 +416,8 @@ export class Race {
     if (target.finished || target.done || target.immune > 0 || target.recovering || target.waiting)
       return
     const data = { target: target.key, kind }
-    if (kind === 'rocket' && target.flares > 0) {
-      target.flares = 0
+    if (kind === 'rocket' && target.dodge) {
+      target.dodge = false
       target.immune = 2
       this.emit('decoy', data)
       return
@@ -381,8 +429,7 @@ export class Race {
       if (target === this) this.emit('block', kind)
       return
     }
-    if (kind === 'freeze') target.freeze = 4
-    else if (target === this) {
+    if (target === this) {
       this.spin = this.pilot === 'luna' ? 0.58 : 1.15
       this.emit('tumble', kind)
     } else target.spin = kind === 'cyclone' ? 2.5 : 1.85
@@ -391,6 +438,7 @@ export class Race {
     const close = Math.abs(this.distance - target.distance) < 58
     if (
       (source === this.pilot || target === this) &&
+      !this.school &&
       this.cinematic &&
       this.phase === 'race' &&
       !this.warning &&
@@ -413,19 +461,19 @@ export class Race {
   advanceShots(step) {
     for (const racer of this.racers) {
       racer.immune = Math.max(0, racer.immune - step)
-      racer.flares = Math.max(0, racer.flares - step)
     }
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i]
       const target = this.racers.find((r) => r.key === shot.target)
+      if (shot.dodge && (this.resting || this.listening > 0)) continue
       const age = shot.duration - shot.left
       shot.left -= step
       if (age < IGNITION && age + step >= IGNITION) this.emit('ignite', shot)
-      if (target !== this && target.counter && shot.left < 0.65 && !target.shield && !target.flares) {
+      if (target !== this && target.counter && shot.left < 0.65 && !target.shield) {
         this.protect(target, target.counter)
         target.counter = null
       }
-      if (shot.left > 0 && !target.finished && !target.flares) continue
+      if (shot.left > 0 && !target.finished && !target.dodge) continue
       this.shots.splice(i, 1)
       this.impact(target, 'rocket', shot.source)
     }
@@ -436,16 +484,25 @@ export class Race {
     let item = this.held
     this.held = null
     if (item === 'rocket' && !this.fire(this, this.aheadOf(this)[0])) item = 'boost'
-    const attack = ['gust', 'freeze', 'cyclone'].includes(item)
+    const attack = item === 'cyclone'
     const targets = attack
       ? this.rivals.filter((r) => !r.finished && !r.immune).sort((a, b) => b.distance - a.distance)
       : []
     if (attack && !targets.length) item = 'boost'
     this.emit('use', item)
-    if (item === 'boost' || item === 'comet')
-      this.boost = (item === 'comet' ? 5.5 : 3.2) + (this.pilot === 'pip' ? 0.9 : 0)
-    if (['shield', 'comet', 'flares'].includes(item)) this.protect(this, item)
-    for (const r of item === 'gust' ? targets.slice(0, 1) : targets) this.impact(r, item)
+    if (item === 'boost') this.boost = (this.strong ? 5.4 : 3.2) + (this.pilot === 'pip' ? 0.9 : 0)
+    if (item === 'shield') this.shield = this.strong ? 21 : 14
+    for (const r of targets) this.impact(r, item)
+    this.strong = false
+    if (this.school) {
+      this.firstPower ??= item
+      this.rest(item === 'shield' ? 5.4 : 3.65)
+      if (item === 'shield') {
+        const coach = this.rivals[0]
+        coach.distance = this.distance - 8
+        this.fire(coach, this)
+      } else this.emit('coach', 'boosted')
+    }
     return true
   }
 
@@ -490,9 +547,20 @@ export class Race {
           this.emit('finish')
         }
       } else if (this.phase === 'race') {
-        this.realTime += step
+        if (!this.resting && !this.recovering && !(this.listening > 0 && !this.offset))
+          this.realTime += step
+        if (this.choice && !this.school) {
+          this.pickTime -= step
+          if (this.pickTime <= 0) this.choose(0)
+        } else if (this.glide > 0) {
+          this.glide = Math.max(0, this.glide - step)
+          if (this.glide < 1e-8) {
+            this.glide = 0
+            this.next()
+          }
+        }
         // Keep all pilots on a 60 Hz clock. Scale the integrated time, never skip poses.
-        const dt = this.highlight ? step / 3 : step
+        const dt = step * this.timeScale
         if (this.highlight) {
           this.highlight.elapsed += step
           this.highlight.steps++
@@ -501,6 +569,12 @@ export class Race {
         this.tick(dt)
       }
     }
+  }
+
+  get timeScale() {
+    if (this.highlight) return 1 / 3
+    if (this.choice || (this.school && this.held)) return 0.14
+    return this.glide ? 0.76 : 1
   }
 
   tick(step) {
@@ -515,7 +589,7 @@ export class Race {
     this.moveRivals(step)
     const hearing = this.listening > 0
     this.listening = Math.max(0, this.listening - step)
-    if (this.highlight || hearing) this.lastHit += step
+    if (this.highlight || hearing || this.resting) this.lastHit += step
     const idle = this.time - this.lastHit
     if (this.recovering > 0) {
       this.recovering = Math.max(0, this.recovering - step)
@@ -526,27 +600,32 @@ export class Race {
     if (this.waiting) return
 
     const grace = classes[this.mode].idle
-    if (!hearing) this.power *= Math.exp(-step / 2.65)
+    if (!hearing && !this.resting) this.power *= Math.exp(-step / 2.65)
     const thrust = Math.min(this.power, 1.1)
     const target =
-      idle > grace || (this.practice && idle > 3)
+      idle > grace || ((this.practice || this.school) && idle > 3)
         ? 0
         : 8 + 20 * thrust + Number(this.boost > 0) * 12 + Math.min(this.streak, 5) * 0.42
-    this.speed = damp(this.speed, target * (this.spin ? 0.26 : 1), this.spin ? 3 : 1.45, step)
+    this.speed = damp(
+      this.speed,
+      target * classes[this.mode].speed * (this.spin ? 0.26 : 1),
+      this.spin ? 3 : 1.45,
+      step
+    )
     this.lane = damp(this.lane, 0, 0.62, step)
     if (!this.practice && idle > grace - 1.4 && !this.warning) {
       this.warning = true
       this.emit('warning')
     }
     const wanted =
-      this.highlight || hearing
+      this.highlight || hearing || this.resting
         ? Math.max(this.lift, 1)
         : this.practice
           ? 1
           : idle > grace
             ? -0.6
             : 0.37 + 0.68 * thrust
-    if (hearing) this.vertical = Math.max(0, this.vertical)
+    if (hearing || this.resting) this.vertical = Math.max(0, this.vertical)
     this.vertical += step * ((wanted - this.lift) * 4 - 3.4 * this.vertical)
     this.lift = Math.min(1.15, this.lift + this.vertical * step)
     if (this.lift < 0.025) {
@@ -566,7 +645,8 @@ export class Race {
 
   advanceDistance(step) {
     const previous = this.lap
-    this.distance = Math.min(this.length, this.distance + this.speed * step)
+    const limit = this.school && (this.pickups < 2 || this.held || this.shots.length) ? 630 : this.length
+    this.distance = Math.min(limit, this.distance + this.speed * step)
     if (this.lap !== previous) this.emit('lap')
     // Give hesitant spellers time to complete a word before changing to the
     // landing prompt. Never take the plane past the threshold without a prompt.
@@ -580,7 +660,9 @@ export class Race {
       this.shots.length = 0
       this.options = [{ word: 'land' }]
       this.offset = 0
-      this.incoming = this.deadline = this.duration = this.shield = this.boost = this.flares = 0
+      this.deadline = this.duration = this.shield = this.boost = this.glide = this.pickTime = 0
+      this.choice = null
+      this.due = false
       this.held = null
       this.listening = 0
       if (this.bee?.entry) {
@@ -598,49 +680,37 @@ export class Race {
   }
 
   moveRivals(step) {
-    if (this.incoming > 0) {
-      this.incoming = Math.max(0, this.incoming - step)
-      if (!this.incoming) {
-        this.impact(this, 'gust')
-      }
-    }
     this.rivals.forEach((r, i) => {
       if (r.finished || (r.distance === 0 && this.time < r.reaction)) return
-      for (const key of ['spin', 'boost', 'shield', 'freeze']) r[key] = Math.max(0, r[key] - step)
-      if (this.phase === 'race' && this.time >= r.nextMove) {
+      for (const key of ['spin', 'boost', 'shield']) r[key] = Math.max(0, r[key] - step)
+      if (this.school) {
+        const gap = this.distance + (i ? 9 : -7) - r.distance
+        r.speed = Math.max(0, this.speed + gap * 0.7)
+        r.distance += step * r.speed
+        return
+      }
+      if (this.phase === 'race' && !this.resting && this.time >= r.nextMove) {
         const ahead = this.aheadOf(r)
         const move = (r.move++ + i) % 3
-        r.nextMove = this.time + (this.mode === 'ace' ? 9 : 14)
+        r.nextMove = this.time + (this.mode === 'ace' ? 9 : this.mode === 'rookie' ? 22 : 14)
         if (!ahead.length) {
           if (move === 0) r.boost = 2.35
-          else if (move === 1) r.counter = 'flares'
+          else if (move === 1) r.counter = 'shield'
           else this.protect(r, 'shield')
         } else if (move === 1 || (move === 2 && ahead.length === 2)) {
           if (!this.fire(r, ahead[0])) r.boost = 2.35
-        } else if (
-          move === 2 &&
-          ahead[0] === this &&
-          this.distance - r.distance < 110 &&
-          !this.incoming &&
-          !this.threat &&
-          !this.immune &&
-          !this.waiting &&
-          !this.recovering &&
-          this.distance < this.length - 182
-        ) {
-          this.incoming = 2.4
-          this.emit('attack', r.key)
         } else r.boost = 2.35
       }
       const turn = Math.sin((r.distance / LAP) * 8 * Math.PI + i * 2)
       // Hold a pack on lap one. Release the pace assist before the last bends.
       const goal =
-        { rookie: 26, racer: 29, ace: 31 }[this.mode] + (this.bee ? -3 : this.id * 0.45) + i * 0.85
+        ({ rookie: 25, racer: 29, ace: 31 }[this.mode] + (this.bee ? -3 : this.id * 0.45) + i * 0.85) *
+        classes[this.mode].speed
       const assist = bound((this.laps - 0.28 - r.distance / LAP) * 1.65, 0, 1)
       const gap = this.distance - r.distance
       const following = bound(this.cruise + 0.42 * (gap + (i ? 11 : 4)), goal - 8, goal + 9)
       const pace = following * assist + (goal + bound(gap * 0.018, -1, 1)) * (1 - assist)
-      const target = (pace + turn * 2.3 + (r.boost ? 8 : 0)) * (r.spin ? 0.18 : r.freeze ? 0.48 : 1)
+      const target = (pace + turn * 2.3 + (r.boost ? 8 : 0)) * (r.spin ? 0.18 : 1)
       r.speed = damp(r.speed, target, 1.7, step)
       r.distance += r.speed * step
       r.lane = (i ? 1 : -1) * (0.77 + turn * 0.24)

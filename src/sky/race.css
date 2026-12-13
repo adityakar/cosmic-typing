@@ -658,15 +658,12 @@ dialog:has(.bay):before {
     top: -1.48em;
   }
 }
-#scene #item[data-power='rocket'],
-#scene #item[data-power='cyclone'] {
+#scene #item[data-power='rocket'] {
   --item-color: #f62958;
 }
-#scene #item[data-power='shield'],
-#scene #item[data-power='freeze'] {
+#scene #item[data-power='shield'] {
   --item-color: #0096df;
 }
-#scene #item[data-power='flares'],
-#scene #item[data-power='comet'] {
+#scene #item[data-power='cyclone'] {
   --item-color: #b149f8;
 }

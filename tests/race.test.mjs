@@ -11,9 +11,10 @@ function race(mode = 'rookie', course = 0) {
 function word(r, index = 0) {
   const w = r.options[index].word
   for (const letter of w.slice(r.offset)) r.type(letter)
+  if (r.glide) r.advance(r.glide + 0.01)
 }
 test('countdown, pause and an inactive tab do not spend a pickup clock', () => {
-  const r = new Race(0, 'rookie', 'fox')
+  const r = new Race(1, 'rookie', 'fox')
   r.type('s')
   assert.equal(r.hits, 0)
   r.advance(r.countdown)
@@ -31,7 +32,7 @@ test('countdown, pause and an inactive tab do not spend a pickup clock', () => {
 test('short and long routes share one deadline, stronger item takes more typing', () => {
   const rewards = []
   for (const i of [0, 1]) {
-    const r = race()
+    const r = race('rookie', 1)
     word(r)
     word(r)
     const [a, b] = r.options
@@ -50,7 +51,7 @@ test('short and long routes share one deadline, stronger item takes more typing'
   assert.ok(rewards[1] > rewards[0])
 })
 test('losing the timer keeps partial progress and denies the bonus', () => {
-  const r = race()
+  const r = race('rookie', 1)
   word(r)
   word(r)
   r.type(r.options[1].word[0])
@@ -60,21 +61,20 @@ test('losing the timer keeps partial progress and denies the bonus', () => {
   assert.equal(r.held, null)
   assert.equal(r.words, 3)
 })
-test('holding a power never silently replaces it, shield blocks one gust', () => {
+test('holding a power never silently replaces it, shield blocks one rocket', () => {
   const r = race()
   r.held = 'shield'
   word(r)
   word(r)
   assert.ok(!r.options[0].item)
   r.use()
-  r.incoming = 0.5
-  r.advance(0.6)
+  r.impact(r, 'rocket')
   assert.equal(r.spin, 0)
   assert.equal(r.shield, 0)
 })
 test('cruising idly cannot finish. Stall warns first, costs time, then needs input', () => {
   const r = race()
-  r.advance(5)
+  r.advance(6)
   assert.ok(r.warning)
   r.advance(7)
   assert.equal(r.rescues, 1)
@@ -101,7 +101,8 @@ function drive(mode, wpm) {
       r.advance(3)
       break
     }
-    r.type(r.options.at(-1).word[r.offset])
+    if (r.choice) r.choose(1)
+    else if (!r.glide) r.type(r.options.at(-1).word[r.offset])
     r.use()
     r.advance(12 / wpm)
   }
@@ -136,7 +137,8 @@ test('independent of animation frame rate', () => {
       [a, 15],
       [b, 60]
     ]) {
-      r.type(r.options[0].word[r.offset])
+      if (r.choice) r.choose(0)
+      else if (!r.glide) r.type(r.options[0].word[r.offset])
       for (let j = 0; j < n; j++) r.advance(0.5 / n)
     }
   }
@@ -148,7 +150,8 @@ test('opponents stay within sight during most of a competitive first lap', () =>
   let visible = 0,
     total = 0
   while (r.lap === 1 && r.time < 100) {
-    r.type(r.options[0].word[r.offset])
+    if (r.choice) r.choose(0)
+    else if (!r.glide) r.type(r.options[0].word[r.offset])
     r.advance(12 / 19)
     if (r.rivals.some((o) => o.distance >= r.distance - 2 && o.distance < r.distance + 55)) visible++
     total++
@@ -159,7 +162,7 @@ test('opponents stay within sight during most of a competitive first lap', () =>
 test('rescuing the player never discards the remaining letters of a word', () => {
   const r = race()
   r.type('s')
-  r.advance(6)
+  r.advance(8.5)
   assert.ok(r.recovering > 0)
   r.type('u')
   r.type('n')
@@ -177,20 +180,21 @@ test('one word of assisted input drives the same distance at phone and desktop r
   }
   assert.equal(driveFrames(30), driveFrames(120))
 })
-test('Aurora alternates masked words and visible powers with a spelling streak reward',()=>{
- const r=race('racer',2)
- for(let i=0;i<3;i++) {
-  assert.equal(r.bee.entry.word,r.options[0].word)
-  word(r)
- }
- assert.ok(r.boost>0)
- assert.equal(r.bee.entry,null)
- assert.equal(r.options.length,2)
- assert.ok(r.timed)
- word(r,1)
- assert.equal(r.bee.report.completed,3)
- assert.ok(r.held)
- assert.ok(r.bee.entry)
+test('Aurora alternates masked words and visible powers with a spelling streak reward', () => {
+  const r = race('racer', 2)
+  for (let i = 0; i < 3; i++) {
+    assert.equal(r.bee.entry.word, r.options[0].word)
+    word(r)
+  }
+  assert.ok(r.boost > 0)
+  assert.equal(r.bee.entry, null)
+  assert.equal(r.choice.length, 2)
+  assert.ok(!r.timed)
+  r.choose(1)
+  r.advance(1)
+  assert.equal(r.bee.report.completed, 3)
+  assert.ok(r.held)
+  assert.ok(r.bee.entry)
 })
 test('race rewards should not import speed and scores from old untimed flights', async () => {
   const { importRecords, canFly } = await import('../src/sky/flight.js')
@@ -220,13 +224,11 @@ test('the three aircraft have distinct handling perks', () => {
   const [kit, pip, luna] = pilots
   assert.ok(pip.boost > kit.boost)
   for (const race of pilots) {
-    race.incoming = 0.1
+    race.impact(race, 'rocket')
     race.advance(0.15)
   }
   assert.ok(luna.spin < kit.spin)
-  kit.advance(5.8)
-  pip.advance(5.8)
-  assert.ok(kit.recovering < pip.recovering)
+  assert.ok(kit.rescueTime < pip.rescueTime)
 })
 test('in practice speed settles at zero with the plane and resumes on input', () => {
   const r = race('practice')

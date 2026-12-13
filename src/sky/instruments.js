@@ -1,24 +1,12 @@
-import { LAP, items } from './race.js'
+import { card, badge } from './rewards.js'
+import { LAP, items, classes } from './race.js'
 import { icon } from './icons.js'
 import { pilots } from './flight.js'
 
 const $ = (id) => document.getElementById(id)
 const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
 const names = ['1st', '2nd', '3rd']
-const paths = {
-  rocket: 'M12 1l3 6 7 1-5 5 1.5 7-6.5-3-6.5 3L7 13 2 8l7-1zm-7 14-5 5 5-2zm7 4-3 5 5-4zm6-3-1 4 6-2z',
-  flares:
-    'M12 0l1.6 5 4.5 1.6-4.5 1.5L12 13l-1.6-4.9L6 6.6 10.4 5zM4 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1zm16-1 1 3 3 1-3 1-1 3-1-3-3-1 3-1zm-9 7h2v10h-2zm-6 2 1-1 4 6-1 1zm14 0-1-1-4 6 1 1z',
-  boost: 'M2 4h6l6 8-6 8H2l6-8z M12 4h5l6 8-6 8h-5l6-8z',
-  shield: 'M12 1L2 5v6c0 6 5 10 10 12 5-2 10-6 10-12V5ZM12 5v14c-4-2-6.5-5-6.5-9V7Z',
-  gust: 'M1 7h12q4-1 1-3l-2 1-2-2Q15-2 18 4q2 6-5 6H1Zm4 5h14q3-1 1-3l2-2q5 7-3 8H5Zm-4 5h12q7 5 0 6l-2-2q4 0 1-1H1Z',
-  cyclone: 'M2 2h20l-2 4H4Zm3 6h14l-2 4H7Zm3 6h9l-2 3h-5Zm2 5h5l-3 4Z',
-  comet: 'M23 1L6 9C-3 13 1 27 12 22Q15 21 23 1ZM9 12l2 3 3 1-3 1-2 3-1-3-3-1 3-1Z',
-  freeze: 'M10 1h4v8l7-4 2 3-7 4 7 4-2 3-7-4v8h-4v-8l-7 4-2-3 7-4-7-4 2-3 7 4Z'
-}
-const emblem = (item) =>
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="' + paths[item] + '"/></svg>'
-export function instruments(game, race, keys, pilot, send, use, help) {
+export function instruments(game, race, keys, pilot, send, use, help, choose) {
   game.classList.toggle('keyboard', keys)
   game.innerHTML = `
  <div id="scene">
@@ -37,6 +25,8 @@ export function instruments(game, race, keys, pilot, send, use, help) {
      <div id="timer"><i></i></div>
      <div id="hint"></div>
    </section>
+   <div id="picks" hidden></div>
+   <div id="coach" role="status" hidden></div>
    <div id="announcer" role="status"></div>
    <div id="dial"><span><b>0</b> km/h</span><small>LIFT</small><i></i></div>
    <div id="chain"></div>
@@ -68,6 +58,10 @@ export function instruments(game, race, keys, pilot, send, use, help) {
     e.currentTarget.blur()
     use()
   }
+  $('picks').onclick = $('words').onclick = (e) => {
+    const b = e.target.closest('button[data-choice]')
+    if (b) choose(Number(b.dataset.choice))
+  }
   const markers = [...$('course').querySelectorAll('b')]
   const rank = $('position').firstElementChild,
     lap = $('position').querySelector('b')
@@ -94,34 +88,49 @@ export function instruments(game, race, keys, pilot, send, use, help) {
       race.ready,
       !!race.countdown,
       race.words,
+      !!race.glide,
+      !!race.choice,
+      options.length,
       offset,
       hint,
       held,
       race.lane !== 0,
       available,
       !!race.shield,
-      !!race.flares,
+
       !!race.recovering,
       !!race.boost
     ].join('/')
     if (prev === key) return
     prev = key
+    const choosing = race.choice
+    $('picks').hidden = !choosing
+    if (choosing) {
+      $('picks').innerHTML =
+        '<div class="pickTitle">' +
+        (keys ? 'Tap a power' : 'Choose a power · ← or →') +
+        '</div><div class="pickCards">' +
+        choosing.map(card).join('') +
+        '</div>' +
+        (race.school ? '' : '<div class="pickClock"><i></i></div>')
+    }
+    if (!choosing) $('picks').replaceChildren()
     $('words').innerHTML = options
       .map(
         (
           { word, item },
           i
-        ) => `<div class="ticket ${available ? 'pick' : ''} ${items[item]?.power === 2 ? 'rare' : ''}">
-     ${available ? `<label>${emblem(item)} ${items[item].name}</label>` : ''}
+        ) => `<${options.length > 1 ? 'button data-choice="' + i + '"' : 'div'} class="ticket ${available ? 'pick' : ''} ${items[item]?.power === 2 ? 'rare' : ''}">
+     ${available ? `<label>${badge(item)} ${items[item].name}</label>` : ''}
      <span id="${i ? 'second' : 'target'}">${[...(spelling ? bee.mask(offset) : word)].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + c + '</i>').join('')}</span>
-   </div>`
+   </${options.length > 1 ? 'button' : 'div'}>`
       )
       .join('')
     $('hint').textContent = hint
       ? 'Try ' + options.map((o) => o.word[offset]).join(' or ')
       : available
         ? options.length === 2
-          ? 'Pick one • Longer is stronger'
+          ? 'Pick one and type it · Longer is stronger'
           : items[options[0].item].description
         : timed
           ? 'Time’s up • Finish the word'
@@ -173,7 +182,7 @@ export function instruments(game, race, keys, pilot, send, use, help) {
       item.dataset.power = held || ''
       item.innerHTML = held
         ? '<b class="token">' +
-          emblem(held) +
+          badge(held) +
           '</b><span><strong>READY!</strong>' +
           items[held].name +
           '<small>' +
@@ -183,13 +192,7 @@ export function instruments(game, race, keys, pilot, send, use, help) {
     }
     item.disabled = !held || !!race.recovering
     if (!held) {
-      const status = race.flares
-        ? 'Flares active'
-        : race.shield
-          ? 'Shield on'
-          : race.boost
-            ? 'Boost!'
-            : 'No item'
+      const status = race.shield ? 'Shield on' : race.boost ? 'Boost!' : 'No item'
       if (item.textContent !== status) item.textContent = status
     }
     $('deck')
@@ -217,9 +220,28 @@ export function instruments(game, race, keys, pilot, send, use, help) {
       const label = 'Takeoff in ' + seconds + (seconds === 1 ? ' second' : ' seconds')
       if ($('start').ariaLabel !== label) $('start').ariaLabel = label
     }
-    $('instructions').hidden = r.done || r.phase === 'rollout'
+    $('instructions').hidden = r.done || r.phase === 'rollout' || r.resting
+    if (r.choice && !r.school)
+      $('picks').querySelector('i').style.transform = 'scaleX(' + r.pickTime / classes[r.mode].pick + ')'
+    const coaching = r.school && r.phase === 'race' && !r.choice
+    const action = keys ? 'Tap' : 'Press Space for'
+    const coach = coaching
+      ? r.held
+        ? action + ' ' + items[r.held].name + '!'
+        : r.glide
+          ? r.shield
+            ? 'Watch your shield block the hit!'
+            : r.boost && r.pickups
+              ? 'Boost! Feel the speed!'
+              : 'Look up and glide!'
+          : 'Type the word to fly!'
+      : ''
+    $('coach').hidden = !coach
+    update($('coach'), coach)
+    $('scene').classList.toggle('gliding', r.glide > 0)
+    $('scene').classList.toggle('choosing', !!r.choice)
     $('scene').classList.toggle('highlight', !!r.highlight)
-    update(rank, r.practice ? 'Solo' : names[r.place - 1])
+    update(rank, r.school ? 'School' : r.practice ? 'Solo' : names[r.place - 1])
     update(lap, r.lap)
     update(speed, Math.round(r.speed * 3.6))
     lift.style.transform = 'scaleX(' + Math.min(1, r.lift) + ')'
@@ -234,34 +256,32 @@ export function instruments(game, race, keys, pilot, send, use, help) {
     const counter =
       incoming && r.shield > incoming.left
         ? 'Shield on'
-        : r.flares
-          ? 'Flares active'
-          : ['shield', 'flares', 'comet'].includes(r.held)
-            ? keys
-              ? 'Tap item!'
-              : 'Space!'
-            : incoming?.dodge
-              ? 'Type ' + incoming.dodge + ' clean'
-              : 'Brace!'
+        : r.held === 'shield'
+          ? keys
+            ? 'Tap item!'
+            : 'Space!'
+          : incoming?.dodge
+            ? 'Type ' + incoming.dodge + ' clean'
+            : 'Brace!'
     const text =
-      r.phase === 'rollout'
-        ? r.rollout >= 0.125
-          ? 'Touchdown!'
-          : ''
-        : r.phase === 'landing'
-          ? ''
-          : r.done
-            ? 'Finish!'
-            : r.recovering
-              ? 'Rescue balloon!'
-              : r.waiting
-                ? 'Type to launch'
-                : incoming
-                  ? 'Rocket! ' + Math.ceil(incoming.left) + ' · ' + counter
-                  : r.warning
-                    ? 'Losing lift • Type!'
-                    : r.incoming
-                      ? 'Incoming gust!'
+      r.choice || (r.school && r.phase === 'race') || (r.resting && incoming?.dodge)
+        ? ''
+        : r.phase === 'rollout'
+          ? r.rollout >= 0.125
+            ? 'Touchdown!'
+            : ''
+          : r.phase === 'landing'
+            ? ''
+            : r.done
+              ? 'Finish!'
+              : r.recovering
+                ? 'Rescue balloon!'
+                : r.waiting
+                  ? 'Type to launch'
+                  : incoming
+                    ? 'Rocket! ' + Math.ceil(incoming.left) + ' · ' + counter
+                    : r.warning
+                      ? 'Losing lift • Type!'
                       : r.time < until
                         ? message
                         : ''
