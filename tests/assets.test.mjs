@@ -8,7 +8,16 @@ test('standalone artwork fits the web image budget including the race loading sc
     .readdirSync('public', { recursive: true })
     .filter((f) => /\.(png|webp|jpe?g|svg|ico)$/.test(f))
   assert.ok(images.includes(path.join('static', 'sky', 'grid.webp')))
-  const bytes = images.map((f) => fs.statSync(path.join('public', f)).size)
+  const story = images.filter((f) => f.includes('sky/story/'))
+  const extra = images.filter((f) => /\/(blaze-front|fox-front4|midnight-card|moon)\.webp$/.test(f))
+  const total = (files) => files.reduce((n, f) => n + fs.statSync(path.join('public', f)).size, 0)
+  assert.equal(story.length, 7)
+  assert.ok(total(story) < 850000)
+  assert.ok(total(extra) < 175000)
+  assert.ok(images.every((f) => fs.statSync(path.join('public', f)).size < 240000))
+  const bytes = images
+    .filter((f) => !story.includes(f) && !extra.includes(f))
+    .map((f) => fs.statSync(path.join('public', f)).size)
   assert.ok(Math.max(...bytes) < 240000)
   assert.ok(bytes.reduce((a, b) => a + b, 0) < 1100000)
 })
@@ -31,8 +40,25 @@ test('model textures and compressed mesh streams fit in their buffers and transf
     }
     for (const view of g.bufferViews) {
       const source = view.extensions?.EXT_meshopt_compression ?? view
-      assert.ok((source.byteOffset || 0) + source.byteLength <= g.buffers[source.buffer].byteLength, name)
+      assert.ok(
+        (source.byteOffset || 0) + source.byteLength <= g.buffers[source.buffer].byteLength,
+        name
+      )
     }
   }
   assert.ok(bytes < 8600000, 'total texture bytes ' + bytes)
+})
+
+test('shorts stream from the start, one clip at a time, within the optional film budget', () => {
+  const folder = 'public/static/sky/story'
+  const files = fs.readdirSync(folder).filter((f) => f.endsWith('.mp4'))
+  assert.equal(files.length, 7)
+  let total = 0
+  for (const f of files) {
+    const bytes = fs.readFileSync(path.join(folder, f))
+    assert.ok(bytes.indexOf('moov') > 0 && bytes.indexOf('moov') < bytes.indexOf('mdat'))
+    assert.ok(bytes.length < 3800000)
+    total += bytes.length
+  }
+  assert.ok(total < 18500000)
 })

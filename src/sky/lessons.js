@@ -5,7 +5,7 @@ const tips = [
   ['shield', 'A shield blocks one hit. Save it for a warning.'],
   ['rocket', 'Behind another plane? A Star Rocket chases the pilot ahead.'],
   ['boost', 'Type launch before green without a mistake for a flying start.'],
-  ['cyclone', 'Cyclone spins both rivals, even the one behind you.'],
+  ['cyclone', 'Cyclone spins all rivals, even the one behind you.'],
   ['boost', 'Look up after a word. Your plane glides by itself.'],
   ['shield', 'Watch the gold button. It holds your power until you use it.'],
   ['rocket', 'Three clean letters can dodge a Star Rocket once per lap.'],
@@ -35,7 +35,14 @@ const first = [
 let index = 0
 export function flightTip(id, keys, school) {
   let tip
-  if (school) tip = ['shield', 'Follow your coach. No one can lose in Flight School.']
+  if (id === 3)
+    tip = [
+      'boost',
+      keys
+        ? 'Tap Space between words. Tap your gold item to use it.'
+        : 'Type Space between words. Press Enter to use your item.'
+    ]
+  else if (school) tip = ['shield', 'Follow your coach. No one can lose in Flight School.']
   else {
     try {
       index = Math.max(0, parseInt(localStorage.getItem('sky-tip-index'), 10) || 0)

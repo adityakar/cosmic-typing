@@ -7,14 +7,17 @@ const modes = {
   rookie: ['Learn the turns with extra time to recover.', 'green'],
   racer: ['Keep a steady rhythm to stay ahead.', 'cyan'],
   ace: ['Fast rivals and less time to recover.', 'orange'],
+  champion: ['The fastest rivals. Every letter counts.', 'orange'],
   practice: ['Fly solo without stalls.', 'violet']
 }
 const insignia = (mode) =>
   mode === 'practice'
     ? icon('star')
-    : '<i class="stripes">' + '<b></b>'.repeat(['rookie', 'racer', 'ace'].indexOf(mode) + 1) + '</i>'
+    : '<i class="stripes">' +
+      '<b></b>'.repeat(['rookie', 'racer', 'ace', 'champion'].indexOf(mode) + 1) +
+      '</i>'
 
-export function classPicker(trigger, panel, prefs, change) {
+export function classPicker(trigger, panel, prefs, change, champion) {
   function update() {
     trigger.innerHTML =
       insignia(prefs.mode) + '<span>Class</span> ' + classes[prefs.mode].name + '<i class="drop"></i>'
@@ -26,6 +29,7 @@ export function classPicker(trigger, panel, prefs, change) {
     panel.innerHTML = `<button class="round close" aria-label="Close">${icon('close')}</button>
    <h2 id="heading">Race class</h2>
    <div class="passes">${Object.entries(modes)
+     .filter(([mode]) => mode !== 'champion' || champion())
      .map(
        ([mode, [description, color]]) => `
      <button data-mode="${mode}" data-color="${color}" aria-pressed="${mode === prefs.mode}">
@@ -62,7 +66,7 @@ export function briefing(game, id, mode, laps, keys, school) {
   const card = document.createElement('div')
   card.id = 'loading'
   card.setAttribute('role', 'status')
-  card.innerHTML = `<img alt="" src="/static/sky/grid.webp" fetchpriority="high">
+  card.innerHTML = `<img alt="" src="/static/sky/${id === 3 ? 'story/reveal' : 'grid'}.webp" fetchpriority="high">
  <div class="departure">
    <strong>${classes[mode].name} · ${laps + (laps === 1 ? ' lap' : ' laps')}</strong>
    <h2>${school ? 'Flight School' : routes[id].name}</h2>

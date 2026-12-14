@@ -30,6 +30,11 @@ export function preparePlane(plane, paint, key = 'fox') {
     mat.roughness = src.roughness
     mat.metalness = src.metalness
     mat.envMapIntensity = 0.35
+    if (paint === 4 && !pip) {
+      mat.metalness = 0.72
+      mat.roughness = 0.22
+      mat.envMapIntensity = 0.95
+    }
     mat.positionNode = Fn(() => {
       const p = positionGeometry
       const hub = vec2(axis, 0)
@@ -44,7 +49,16 @@ export function preparePlane(plane, paint, key = 'fox') {
         const p = positionGeometry
         const body = p.y.lessThan(0.309).or(p.x.lessThan(-0.21)).and(p.x.lessThan(0.31))
         const mask = base.r.sub(base.g.mul(2.3)).smoothstep(0.08, 0.35)
-        return select(body, mix(base, color(livery).mul(base.r).add(base.b.mul(0.45)), mask), base)
+        const gold = mix(
+          color(0xffcd22),
+          color(0x2a1458),
+          p.z.abs().sub(0.38).abs().smoothstep(0.038, 0.044).oneMinus()
+        )
+        return select(
+          body,
+          mix(base, (paint === 4 ? gold : color(livery)).mul(base.r).add(base.b.mul(0.45)), mask),
+          base
+        )
       })()
     part.material = mat
     src.dispose()

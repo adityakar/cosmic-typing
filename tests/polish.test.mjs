@@ -46,9 +46,18 @@ test('Blue Bolt has matched wing sections, a separate tail and centred pilot', a
 test('replays only resume the selected score, honour mute and leave dialogue playing', () => {
   const a = new AudioTrack()
   const played = []
-  a.play = (track, loop) => played.push([track, loop])
+  a.play = (track, loop) => {
+    played.push([track, loop])
+    a.clips[track] = {
+      paused: false,
+      pause() {
+        this.paused = true
+      }
+    }
+  }
   a.enabled = true
   a.prefs = { music: 0.75 }
+  a.reprise('aurora')
   a.reprise('aurora')
   assert.deepEqual(played, [['aurora', true]])
   a.endReprise()

@@ -80,7 +80,9 @@ async (page) => {
         (!captures[0].includes('sunrise.webp') ||
           !captures[0].includes('cover.webp') ||
           !captures[0].includes('logo.webp') ||
-          !captures[1].toLowerCase().includes('play'))
+          !captures[0].includes('midnight-card.webp') ||
+          !captures[1].toLowerCase().includes('quick') ||
+          !captures[1].toLowerCase().includes('story'))
       )
         throw Error('Missing content in wave ' + JSON.stringify(captures).slice(0, 400))
       results.push({ width, height, reduce })

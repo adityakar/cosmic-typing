@@ -46,7 +46,20 @@ export async function model(name) {
 
 export async function aircraft(key, paint = 0) {
   const obj = await model(key)
-  const spin = key === 'luna' ? null : preparePlane(obj, paint, key)
+  if (key === 'blaze') {
+    const hot = new T.MeshBasicMaterial({ color: new T.Color(2.6, 0.56, 0.06) })
+    const core = new T.MeshBasicMaterial({ color: new T.Color(2.8, 1.9, 0.46) })
+    const ring = new T.TorusGeometry(0.036, 0.007, 6, 24)
+    const center = new T.SphereGeometry(0.021, 12, 8)
+    for (const sign of [-1, 1]) {
+      const edge = new T.Mesh(ring, hot)
+      edge.position.set(-0.035, -0.015, sign * 0.189)
+      edge.rotation.y = Math.PI / 2
+      edge.add(new T.Mesh(center, core))
+      obj.add(edge)
+    }
+  }
+  const spin = key === 'luna' || key === 'blaze' ? null : preparePlane(obj, paint, key)
   return { obj, spin }
 }
 

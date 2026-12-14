@@ -26,7 +26,7 @@ export class SpellingBee {
   entry = null
 
   constructor(mode, book = {}) {
-    this.level = modes.indexOf(mode)
+    this.level = mode === 'champion' ? 3 : modes.indexOf(mode)
     this.book = book
   }
 

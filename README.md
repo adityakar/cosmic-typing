@@ -2,11 +2,19 @@
 
 A 3D air race controlled by typing. On a phone, slide the glass arrow to the right to open the game. Desktop also accepts a click, Enter or Space. Choose sound and full screen before opening. The game remembers both choices.
 
-Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Space or tap the item button to activate a power. Escape pauses. Touch screens have an on-screen keyboard.
+Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Enter or tap the item button to activate a power. Space also works on the first three courses. Escape pauses. Touch screens have an on-screen keyboard.
+
+## Midnight Grand Prix
+
+Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight Circuit opens for one night. Land on each of the three qualifying courses to earn a medal. Every finish counts. Come back with **Continue** or tap a completed chapter to fly it again. Story uses your lap and class settings, with Rookie for Practice. Quick Race offers all four courses independently and keeps your hangar selection.
+
+On Midnight Circuit type a space between words. Use Enter or tap your item to activate it. The move itself works even with an item in the slot. Try `full speed` for a boost, `hold tight` for a shield and `barrel roll` to dodge. The final lap mixes in radio spelling. Win the Story final to unlock Blaze, Thunderbolt, Solar Gold paint for Kit and the Champion class. Champion uses the toughest spelling pack. A rematch keeps your medals.
+
+Skip any short with Skip or Escape. Each clip loads only when shown. Reduced motion and data saving use illustrated captions. Music, effects, dialogue and spelling prompts are local files.
 
 ## Flight School
 
-On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise Boost and Shield in either order, then type `rocket` and use your Star Rocket for a cinematic spinout before earning Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
+On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise Boost and Shield in either order, then glide past a waterfall after `cloud`, collect a mystery box and use your Star Rocket for a cinematic spinout before earning Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
 
 ## The race
 
@@ -23,9 +31,9 @@ On first visit, a gold **Flight School** button and a **Start here** tag point t
 | Boost | Accelerate for a short time |
 | Shield | Block one hit |
 | Star Rocket | Chase the next rival ahead and briefly spin them out |
-| Cyclone | Spin both rivals |
+| Cyclone | Spin all rivals |
 
-You carry one item at a time. Look for the gold **READY!** button. Press Space or tap the button when you want to use it. Trailing pilots see more attacks. Leaders see more shields and speed boosts. If there’s nobody eligible to chase, the Star Rocket turns into a Boost. Practice offers Boost and Shield.
+You carry one item at a time. Look for the gold **READY!** button. Press Enter or tap the button when you want to use it. Trailing pilots see more attacks. Leaders see more shields and speed boosts. If there’s nobody eligible to chase, the Star Rocket turns into a Boost. Practice offers Boost and Shield.
 
 Listen for the rocket warning. Use a shield before the countdown ends. Once each lap, a player with no protection can earn an emergency dodge by typing three clean letters during the warning. You can keep typing during a spin.
 
@@ -36,12 +44,13 @@ Listen for the rocket warning. Use a shield before the countdown ends. Once each
 | Breezy Isles | Coastal bridges, floating windmills and short words | Lagoon Blue paint |
 | Sunset Canyon | A winding river between red mesas and longer words | Pip, Blue Bolt and Sunbeam paint |
 | Aurora Peaks | Race a spelling bee with spoken words and partial clues | Luna, Moon Glider and Nebula Violet paint |
+| Midnight Circuit | Four pilots, two-word moves and final-lap spelling | Win the Story final for the cup rewards |
 
-Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts and Luna recovers faster from a spin.
+Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts, Luna recovers faster from a spin and Blaze gets an extra second on a perfect launch.
 
 The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 
-Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses, runway prompts, glides, choice screens, rescue time and the initial wait for a pronunciation. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. Replay shows selected moments from the actual flight and brings back the course music at the selected volume. Short runs of aircraft positions and orientations stay in memory only until leaving the results. Reduced motion or disabling cinematic shots turns replays off. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
+Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses, runway prompts, glides, choice screens, rescue time and the initial wait for a pronunciation. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. Replay shows selected moments from the actual flight and keeps the course music playing through results. Short runs of aircraft positions and orientations stay in memory only until leaving the results. Reduced motion or disabling cinematic shots turns replays off. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
 
 ## Aurora Peaks Spelling Bee
 
@@ -61,13 +70,15 @@ npm test
 npm run dev
 ```
 
-Run the browser check in a new Playwright CLI session, using the URL printed by Vite. The welcome check uses Chrome touch emulation for swipe, cancellation, reduced motion and fullscreen denial. The race check drives two laps on each course in real time and takes several minutes.
+Run the browser check in a new Playwright CLI session, using the URL printed by Vite. The welcome check uses Chrome touch emulation for swipe, cancellation, reduced motion and fullscreen denial. The race check drives the original three courses in real time. The championship test accelerates the clock between prompts and checks unlocks after a reload.
 
 ```sh
 playwright-cli -s=sky-test open http://localhost:5173/
 playwright-cli -s=sky-test run-code --filename=tests/welcome.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/firstflight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/school.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/films.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/midnight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close
 playwright-cli -s=bee-test open http://localhost:5173/

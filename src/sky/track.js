@@ -1,4 +1,5 @@
-import { Fn, uniform, uv, positionGeometry, vec3, vec4, mix } from 'three/tsl'
+import { life } from './life.js'
+import { cascades } from './cascade.js'
 import * as T from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
@@ -50,6 +51,21 @@ const profiles = [
     [113, 27, 0],
     [145, 51, 80],
     [78, 28, 147]
+  ],
+  [
+    [0, 20, 153],
+    [-88, 21, 151],
+    [-165, 42, 85],
+    [-129, 26, 8],
+    [-183, 17, -76],
+    [-108, 38, -155],
+    [-16, 31, -112],
+    [84, 22, -169],
+    [164, 40, -112],
+    [105, 20, -34],
+    [164, 11, 44],
+    [113, 36, 143],
+    [71, 19, 150]
   ]
 ]
 export function coursePath(id) {
@@ -104,7 +120,9 @@ export function batch(parent, group) {
     if (!bins.has(mat)) bins.set(mat, [])
     bins
       .get(mat)
-      .push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld))
+      .push(
+        (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld)
+      )
   })
   for (const [mat, parts] of bins) {
     const geo = mergeGeometries(parts)
@@ -150,7 +168,12 @@ function mountainRange(id, rand) {
   for (let i = 0; i < steps; i++) {
     const a = (i * tau) / steps
     const top =
-      44 + ridge(a, 6) * 38 + ridge(a, 13) * 27 + ridge(a, 38) * 16 + ridge(a, 95) * 7 + (id === 2 ? 47 : 0)
+      44 +
+      ridge(a, 6) * 38 +
+      ridge(a, 13) * 27 +
+      ridge(a, 38) * 16 +
+      ridge(a, 95) * 7 +
+      (id === 2 ? 47 : 0)
     const edge = ridge(a, 32) * 15
     const roughness = ridge(a, 80) * 3
     const tint = 0.7 + 0.5 * ridge(a, 33) + 0.12 * ridge(a, 155)
@@ -185,15 +208,15 @@ function mountainRange(id, rand) {
   return new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }))
 }
 
-export function buildCourse(scene, track, id, land, scenery) {
+export function buildCourse(scene, track, id, land, scenery, volume, race) {
   let seed = 453 + id
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const { at, tangent } = track
   const crown = instancer(new T.IcosahedronGeometry(1, 1))
   const trunk = instancer(new T.CylinderGeometry(0.9, 1, 1, 8))
   const box = instancer(new T.BoxGeometry(1, 1, 1))
-  const color = [0x916542, 0xa33d26, 0x485880][id]
-  const grass = [0xffaf44, 0xffc97d, 0xb2eaff][id]
+  const color = [0x916542, 0xa33d26, 0x485880, 0x202563][id]
+  const grass = [0xffaf44, 0xffc97d, 0xb2eaff, 0x70ffff][id]
   scene.add(mountainRange(id, rand))
   const stacks = []
   const forms = scenery.map((obj) => {
@@ -204,6 +227,7 @@ export function buildCourse(scene, track, id, land, scenery) {
   // Bound the nearest surface of each rock to keep the route clear on bends.
   const samples = Array.from({ length: 160 }, (_, i) => at((i * LAP) / 160))
   for (let i = 0; i < 49; i++) {
+    if (id === 3 && i % 3 === 0) continue
     const sign = i % 2 ? 1 : -1
     const near = i % 3 === 0
     const d = (i * LAP) / 49
@@ -227,34 +251,9 @@ export function buildCourse(scene, track, id, land, scenery) {
     stacks.push(stack)
   }
   // Place landmarks and waterfalls in fixed locations that can be revisited.
-  const falls = []
-
-  const torrent = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-  const flow = uniform(0)
-  torrent.positionNode = Fn(() => {
-    const { x, y } = uv()
-    const r = x
-      .mul(44)
-      .add(y.mul(5))
-      .add(flow.mul(3))
-      .sin()
-      .mul(0.09)
-      .add(y.mul(17).add(flow.mul(9)).sin().mul(0.12))
-      .add(1)
-    return positionGeometry.mul(vec3(r, 1, r))
-  })()
-  torrent.outputNode = Fn(() => {
-    const { x, y } = uv()
-    const lines = x
-      .mul(112)
-      .add(y.mul(2))
-      .sin()
-      .mul(x.mul(43).add(y.mul(6)).add(flow.mul(5)).sin())
-      .abs()
-    const ripple = x.mul(81).add(y.mul(22)).add(flow.mul(14)).sin()
-    const a = lines.add(ripple.mul(0.2)).add(y.oneMinus().pow(3))
-    return vec4(mix(vec3(0.06, 0.57, 0.88), vec3(1), a.smoothstep(0.05, 0.96)), lines.mul(0.37).add(0.57))
-  })()
+  const falls = id === 0 || id === 3 ? cascades(scene, track, volume, id === 3, land) : null
+  const portal = falls?.add(394, 0, at(394).y + 13, 22, true)
+  if (portal) portal.hidden = race.school
   for (let i = 0; i < 10; i++) {
     const d = 26 + i * 96,
       side = i % 2 === 0 ? 1 : -1
@@ -264,18 +263,13 @@ export function buildCourse(scene, track, id, land, scenery) {
     obj.rotation.y = Math.atan2(tangent(d).x, tangent(d).z) + i * 0.51
     obj.scale.setScalar(size)
     scene.add(obj)
-    if (id === 0 && i % 2 === 0) {
-      const p = at(d, side * (size * 0.61 + 7 - size * 0.39), -1)
-      const stream = mesh(scene, new T.CylinderGeometry(1.6, 2.6, p.y, 10), torrent, p.x, p.y / 2, p.z)
-      falls.push(stream)
-      for (let n = 0; n < 10; n++) {
-        const q = new T.Vector3(p.x + rand() * 6 - 3, rand() * 2, p.z + rand() * 6 - 3)
-        crown.add(q, 2, 1.5, 2, 0xe5ffff)
-      }
+    if (falls && i % 2 === 0 && d !== 410) {
+      const x = side * (size * 0.61 + 7 - size * 0.37)
+      falls.add(d, x, Math.max(6, obj.position.y + size * 0.17), size * 0.32)
     }
   }
   // Sky bridges cross the route. The plane always has clearance below the span.
-  for (const d of [127, 510, 818]) {
+  for (const d of id === 3 ? [510] : [127, 510, 818]) {
     const v = tangent(d)
     const turn = Math.atan2(-v.x, -v.z)
     const base = at(d)
@@ -352,30 +346,43 @@ export function buildCourse(scene, track, id, land, scenery) {
     for (let d = -28; d <= 50; d += 18) deck(d, side * 8, -origin.y * 0.5, 2.2, origin.y, 3.5, 0x414e67)
   }
   const airships = []
+  const flame = new T.ConeGeometry(1, 1, 8)
+  const heat = new T.MeshBasicMaterial({ color: new T.Color(3, 1.1, 0.06) })
   const hotAir = new T.Group()
   batch(hotAir, balloon())
   for (let i = 0; i < 8; i++) {
+    if (id === 3 && (i === 0 || i === 7)) continue
     const b = hotAir.clone()
+    const fire = mesh(b, flame, heat, 0, -1.38)
+    fire.scale.set(0.11, 0.25, 0.11)
     b.position.copy(at(i * 120 + 77, (i % 2 ? -1 : 1) * (17 + rand() * 24), 16 + rand() * 19))
     b.scale.setScalar(4 + rand() * 4)
-    airships.push([b, b.position.y])
+    airships.push([b, b.position.y, fire])
     scene.add(b)
   }
+  const activity = id === 3 ? null : life(scene, track, id, box, trunk)
   for (const pool of [trunk, crown, box]) pool.build(scene)
   return (t, distance, quality) => {
     const eye = at(distance)
-    for (const obj of stacks) obj.visible = obj.position.distanceToSquared(eye) < (quality ? 102400 : 72900)
+    activity?.(t, eye, quality)
+    for (const obj of stacks)
+      obj.visible = obj.position.distanceToSquared(eye) < (quality ? 102400 : 72900)
     for (let i = 0; i < rings.length; i++) {
-      const ahead = (i * 40 - distance + LAP * 3) % LAP
+      const ahead = (i * 40 - (distance % LAP) + LAP) % LAP
       rings[i].visible = ahead < 185 || ahead > LAP - 5
     }
-    airships.forEach(([o, y], i) => {
+    airships.forEach(([o, y, fire], i) => {
+      o.visible = o.position.distanceToSquared(eye) < 48400
+      fire.scale.y = 0.18 + Math.max(0, Math.sin(2 * t + i)) * 0.16
       o.position.y = y + Math.sin(t * 0.56 + i) * 2
     })
-    flow.value = t
-    falls.forEach((o, i) => {
-      o.scale.x = 1 + Math.sin(t * 4 + i) * 0.09
-    })
+    if (falls) {
+      if (portal.hidden && race.fallsAt != null) {
+        portal.place(race.fallsAt)
+        portal.hidden = false
+      }
+      falls.draw(t, eye, quality)
+    }
   }
 }
 
@@ -388,7 +395,12 @@ export function routeMap(root, path, race) {
   const points = Array.from({ length: 128 }, (_, i) => path.at((LAP * i) / 128))
     .map((p) => p.x + ',' + p.z)
     .join(' ')
-  const dots = ['#1fa9ff', '#ad62ff', '#ff4422']
+  const dots = [
+    ...race.rivals.map(
+      (r) => ({ fox: '#fc483e', pip: '#1fa9ff', luna: '#ad62ff', blaze: '#ff8c02' })[r.key]
+    ),
+    '#ffdf32'
+  ]
   svg.innerHTML =
     '<polygon points="' +
     points +
@@ -400,7 +412,11 @@ export function routeMap(root, path, race) {
     dots
       .map(
         (color, i) =>
-          '<circle fill="' + color + '" stroke="#fff" stroke-width="5" r="' + (i === 2 ? 22 : 16) + '"/>'
+          '<circle fill="' +
+          color +
+          '" stroke="#fff" stroke-width="5" r="' +
+          (i === race.rivals.length ? 22 : 16) +
+          '"/>'
       )
       .join('')
   root.append(svg)

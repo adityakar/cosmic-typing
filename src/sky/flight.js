@@ -1,7 +1,8 @@
 export const routes = [
   { name: 'Breezy Isles', art: 'isle', description: 'Short words' },
   { name: 'Sunset Canyon', art: 'mesa', description: 'Race Pip' },
-  { name: 'Aurora Peaks', art: 'peak', description: 'Spelling Bee' }
+  { name: 'Aurora Peaks', art: 'peak', description: 'Spelling Bee' },
+  { name: 'Midnight Circuit', art: 'midnight', description: 'Phrase race' }
 ]
 
 export function keyLetter(event) {
@@ -22,9 +23,11 @@ export const paints = [
   { name: 'Cherry Red', color: '#ff3022' },
   { name: 'Lagoon Blue', color: '#00b4ee' },
   { name: 'Sunbeam', color: '#ffb000' },
-  { name: 'Nebula Violet', color: '#a448ff' }
+  { name: 'Nebula Violet', color: '#a448ff' },
+  { name: 'Solar Gold', color: '#ffdf67' }
 ]
 export function unlocked(index, best) {
+  if (index === 4) return best[3]?.cup === true
   return index === 0 || (index > 0 && index < paints.length && completed(best[index - 1]))
 }
 
@@ -49,9 +52,17 @@ export const pilots = {
     detail: 'Recover from a spin in half the time.',
     vehicle: 'Moon Glider',
     course: 2
+  },
+  blaze: {
+    name: 'Blaze',
+    perk: 'Hot start',
+    detail: 'A perfect takeoff gives you an extra second of boost.',
+    vehicle: 'Thunderbolt',
+    course: 3
   }
 }
 export function canFly(pilot, best) {
+  if (pilot === 'blaze') return best[3]?.cup === true
   return pilot === 'fox' || (Object.hasOwn(pilots, pilot) && completed(best[pilots[pilot].course]))
 }
 export function rivalFor(pilot) {

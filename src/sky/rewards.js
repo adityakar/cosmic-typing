@@ -32,12 +32,20 @@ export function card(k, index) {
   )
 }
 
-export function flyToSlot(kind) {
+export function flyToSlot(kind, fromSky) {
   const start = document.querySelector('[data-kind="' + kind + '"] .rewardArt, .ticket .rewardArt')
   const target = document.getElementById('item')
-  if (!start || document.body.classList.contains('still')) return
-  const from = start.getBoundingClientRect()
-  const copy = start.cloneNode(true)
+  if ((!start && !fromSky) || document.body.classList.contains('still')) return
+  const sky = document.getElementById('scene').getBoundingClientRect()
+  const from = start?.getBoundingClientRect() ?? {
+    left: sky.x + sky.width * 0.5 - 36,
+    top: sky.y + sky.height * 0.54 - 36,
+    width: 72,
+    height: 72
+  }
+  const holder = document.createElement('div')
+  if (!start) holder.innerHTML = badge(kind)
+  const copy = start?.cloneNode(true) ?? holder.firstElementChild
   copy.classList.add('travelling')
   const size = Math.max(44, from.width)
   const x = from.left + (from.width - size) / 2,

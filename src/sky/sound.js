@@ -1,7 +1,8 @@
 const notes = [523, 659, 784, 880, 1047, 1175, 1319, 1568]
 // Match the level of each score to the little propeller and typing tones.
-const tracks = { hangar: 0.24, soar: 0.35, sunset: 0.26, aurora: 0.23 }
+const tracks = { hangar: 0.24, soar: 0.35, sunset: 0.26, aurora: 0.23, midnight: 0.26 }
 const levels = {
+  mist: 0.38,
   swell: 0.67,
   crank: 1,
   cough: 0.95,
@@ -29,6 +30,7 @@ const levels = {
   ready: 0.42,
   rescue: 0.66,
   stall: 0.39,
+  cheers: 0.25,
   win: 0.31
 }
 
@@ -54,7 +56,8 @@ export class AudioTrack {
     }
     this.ctx?.resume().catch(() => {})
     for (const name of Object.keys(this.clips)) this.mix(name)
-    if (this.track) this.music(this.track)
+    if (this.replayTrack) this.reprise(this.replayTrack)
+    else if (this.track) this.music(this.track)
   }
 
   mix(name) {
@@ -81,8 +84,9 @@ export class AudioTrack {
   // Bring back the player's course theme without starting the motor or
   // interrupting the finish fanfare and co-pilot.
   reprise(name) {
-    if (!this.enabled || !this.prefs.music) return
+    if (this.replayTrack === name && this.clips[name]?.paused === false) return
     this.replayTrack = name
+    if (!this.enabled || !this.prefs.music) return
     this.play(name, true)
     const gain = this.gains[name]?.gain
     if (gain) {
@@ -185,6 +189,14 @@ export class AudioTrack {
     this.endReprise()
     this.track = ''
     this.pauseClips()
+  }
+
+  prepareLines(lines) {
+    if (!this.enabled || !this.prefs.voice) return
+    for (const line of lines) {
+      const name = 'radio/' + line
+      this.clips[name] ??= new Audio('/static/sky/' + name + '.mp3')
+    }
   }
 
   say(line, priority = false) {

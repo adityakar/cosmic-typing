@@ -32,7 +32,7 @@ export function pickup(scene) {
   return (r, d, path, camera, time, motion) => {
     cube.visible = ring.visible = r.pickupAhead
     if (!cube.visible) return
-    const t = 1 - r.glide / r.glideLength
+    const t = 1 - r.glide / (r.chasing ? 2.6 : r.glideLength)
     const ahead = motion ? 28 * (1 - t) : 9
     cube.position.copy(path.at(d + ahead, 0, 1.2 + (motion ? 0.22 * Math.sin(time * 5) : 0)))
     cube.scale.setScalar(1.45 + 1.45 * (1 - t))

@@ -217,7 +217,7 @@ test('boost plumes share the sky volume and release the effect as boost expires'
 test('a slow student can use Star Rocket before landing with the cinematic turned off', () => {
   const r = start(0, 'rookie', true)
   r.cinematic = false
-  for (let n = 0; n < 7; n++) {
+  for (let n = 0; n < 6; n++) {
     r.advance(9)
     word(r)
     clear(r)
@@ -236,4 +236,46 @@ test('a slow student can use Star Rocket before landing with the cinematic turne
   assert.ok(r.events.some((e) => e.name === 'impact' && e.value.kind === 'rocket'))
   assert.equal(r.highlights, 0)
   assert.equal(r.shots.length, 0)
+})
+
+test('cloud opens a moving scenic chase before the box, with time to fly before a reminder', () => {
+  const r = start(0, 'rookie', true)
+  for (let i = 0; i < 5; i++) {
+    word(r)
+    clear(r)
+    if (r.choice) r.choose(0)
+    if (r.held) {
+      r.use()
+      clear(r)
+    }
+  }
+  assert.equal(r.options[0].word, 'cloud')
+  word(r)
+  r.advance(3)
+  assert.ok(r.glide && !r.pickupAhead && !r.held)
+  r.advance(3)
+  assert.ok(r.pickupAhead)
+  clear(r)
+  assert.equal(r.held, 'rocket')
+  assert.ok(r.rivals[1].distance > r.distance)
+  const d = r.distance
+  r.advance(3)
+  assert.ok(r.distance > d + 22 && r.cueDelay > 0)
+  r.advance(2)
+  assert.equal(r.cueDelay, 0)
+  assert.ok(r.use())
+})
+
+test('a learner typing one key a second still finishes the lesson in one circuit', () => {
+  const r = start(0, 'rookie', true)
+  for (let i = 0; i < 135 && !r.done; i++) {
+    if (r.choice) r.choose(0)
+    else if (r.held) {
+      r.advance(4)
+      r.use()
+    } else if (r.options.length && !r.ready) r.type(r.options[0].word[r.offset])
+    r.advance(1)
+  }
+  assert.equal(r.length, LAP)
+  assert.ok(r.done)
 })

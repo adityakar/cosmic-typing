@@ -5,7 +5,7 @@ import { pilots } from './flight.js'
 
 const $ = (id) => document.getElementById(id)
 const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
-const names = ['1st', '2nd', '3rd']
+const names = ['1st', '2nd', '3rd', '4th']
 export function instruments(game, race, keys, pilot, send, use, help, choose) {
   game.classList.toggle('keyboard', keys)
   game.innerHTML = `
@@ -34,6 +34,11 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
 
  </div>
  <div id="deck" ${keys ? '' : 'hidden'}>${rows.map((row) => '<div>' + [...row].map((k) => '<button data-key="' + k + '">' + k + '</button>').join('') + '</div>').join('')}</div>`
+  if (race.id === 3)
+    $('deck').lastElementChild.insertAdjacentHTML(
+      'beforeend',
+      '<button id="space" data-key=" ">Space</button>'
+    )
   for (const key of ['listen', 'clue'])
     $(key).onclick = (e) => {
       e.currentTarget.blur()
@@ -78,7 +83,7 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
     const { offset, hint, options, held, timed, remaining, bee, streak } = race
     const spelling = bee?.entry
     const available = timed && remaining > 0
-    const rocketLesson = race.school && race.phase === 'race' && race.words === 6 && !race.resting
+
     const key = [
       race.phase,
       bee?.silent,
@@ -123,8 +128,8 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
           i
         ) => `<${options.length > 1 ? 'button data-choice="' + i + '"' : 'div'} class="ticket ${available ? 'pick' : ''} ${items[item]?.power === 2 ? 'rare' : ''}">
      ${available ? `<label>${badge(item)} ${items[item].name}</label>` : ''}
-     ${rocketLesson ? `<label>${badge('rocket')} Star Rocket</label>` : ''}
-     <span id="${i ? 'second' : 'target'}">${[...(spelling ? bee.mask(offset) : word)].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + c + '</i>').join('')}</span>
+
+     <span id="${i ? 'second' : 'target'}">${[...(spelling ? bee.mask(offset) : word)].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + (c === ' ' ? '<span class="gapKey"> </span>' : c) + '</i>').join('')}</span>
    </${options.length > 1 ? 'button' : 'div'}>`
       )
       .join('')
@@ -139,6 +144,10 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
           : race.words === 0
             ? 'Type to fly'
             : ''
+    if (options[0]?.word.includes(' '))
+      $('hint').textContent = hint
+        ? 'Try ' + (options[0].word[offset] === ' ' ? 'Space' : options[0].word[offset])
+        : 'Space between words'
     const grid = race.phase === 'launch'
     const ready = grid && race.ready
     $('scene').classList.toggle('armed', ready)
@@ -187,7 +196,7 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
           '</b><span><strong>READY!</strong>' +
           items[held].name +
           '<small>' +
-          (keys ? 'Tap to use' : 'Press Space') +
+          (keys ? 'Tap to use' : race.id === 3 ? 'Press Enter' : 'Press Space') +
           '</small></span>'
         : ''
     }
@@ -227,23 +236,22 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
       $('picks').querySelector('i').style.transform = 'scaleX(' + r.pickTime / classes[r.mode].pick + ')'
     const coaching = r.school && r.phase === 'race' && !r.choice && !r.highlight
     const action = keys ? 'Tap' : 'Press Space for'
-    const coach = coaching
-      ? r.held
-        ? action + ' ' + items[r.held].name + '!'
-        : r.glide
-          ? r.words === 7
-            ? r.shots.length
-              ? 'Watch Luna!'
-              : 'Nice spinout!'
-            : r.shield
-              ? 'Watch your shield block the hit!'
-              : r.boost && r.pickups
-                ? 'Boost! Feel the speed!'
-                : 'Look up and glide!'
-          : r.words === 6
-            ? 'Type rocket to earn it!'
+    const coach =
+      coaching && !r.cueDelay && !r.chasing
+        ? r.held
+          ? action + ' ' + items[r.held].name + '!'
+          : r.glide
+            ? r.words === 6
+              ? r.shots.length
+                ? 'Watch Luna!'
+                : 'Nice spinout!'
+              : r.shield
+                ? 'Watch your shield block the hit!'
+                : r.boost && r.pickups
+                  ? 'Boost! Feel the speed!'
+                  : 'Look up and glide!'
             : 'Type the word to fly!'
-      : ''
+        : ''
     $('coach').hidden = !coach
     update($('coach'), coach)
     $('scene').classList.toggle('gliding', r.glide > 0)
@@ -267,7 +275,9 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
         : r.held === 'shield'
           ? keys
             ? 'Tap item!'
-            : 'Space!'
+            : r.id === 3
+              ? 'Enter!'
+              : 'Space!'
           : incoming?.dodge
             ? incoming.dodge + (incoming.dodge === 1 ? ' letter' : ' letters') + ' to dodge'
             : 'Brace!'

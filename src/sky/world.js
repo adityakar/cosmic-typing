@@ -33,10 +33,11 @@ export async function createWorld(
     progress?.((++ready / total) * 0.86)
     return asset
   }
-  const [, player, land, scenery, ...others] = await Promise.all([
+  const [, nightCourse, player, land, scenery, ...others] = await Promise.all([
     prepareClouds(),
+    race.id === 3 ? import('./stadium.js') : null,
     track(aircraft(pilot, paint)),
-    track(model(art)),
+    track(model(art === 'midnight' ? 'peak' : art)),
     Promise.all(idForLand(art).map((name) => track(model(name)))),
     ...race.rivals.map((r) => track(aircraft(r.key)))
   ])
@@ -55,12 +56,12 @@ export async function createWorld(
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(58, 1, 0.15, 1020)
   const id = race.id,
-    night = id === 2,
+    night = id >= 2,
     dusk = id === 1
-  scene.background = new T.Color([0x97e1ff, 0xffbf82, 0x283876][id])
+  scene.background = new T.Color([0x97e1ff, 0xffbf82, 0x283876, 0x27175d][id])
   scene.fog = new T.FogExp2(scene.background, 0.0061)
   scene.add(new T.HemisphereLight(night ? 0xc3cbff : 0xfffcf4, night ? 0x8071d5 : 0x98b6ee, 1.12))
-  const sun = new T.DirectionalLight([0xfff3cd, 0xffcb86, 0xaccaff][id], night ? 1.7 : 2.52)
+  const sun = new T.DirectionalLight([0xfff3cd, 0xffcb86, 0xaccaff, 0xffc4ff][id], night ? 1.7 : 2.52)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -63, right: 63, bottom: -63, top: 63, near: 1, far: 255 })
   sun.shadow.camera.updateProjectionMatrix()
@@ -70,10 +71,16 @@ export async function createWorld(
   const rim = new T.DirectionalLight(night ? 0x39faff : 0xffe4ba, 1.3)
   rim.position.set(8, 1, 3)
   scene.add(sun, sun.target, rim, camera)
+  if (id === 3) {
+    const key = new T.DirectionalLight(0xffdeb7, 2.6)
+    key.position.set(1, 2, 1)
+    scene.add(key)
+  }
   const path = coursePath(id)
   const sunOffset = new T.Vector3(-0.72, dusk ? 0.21 : 0.54, -0.65).normalize().multiplyScalar(128)
   const sky = atmosphere(scene, id, path, camera, sunOffset)
-  const course = buildCourse(scene, path, id, land, scenery)
+  const arena = nightCourse?.stadium(scene, path, race)
+  const course = buildCourse(scene, path, id, land, scenery, sky.volume, race)
   const frame = await viewport(root, scene, camera, quality, onLost)
   if (signal.aborted) {
     sky.dispose()
@@ -111,9 +118,12 @@ export async function createWorld(
   const flyers = [plane, ...others.map((o) => o.obj)]
   scene.add(plane)
   const fx = powerEffects(scene, camera, race, plane, others, motion, sky.volume)
-  const wings = { fox: [0.13, -0.04, 0.636], pip: [-0.01, -0.07, 0.602], luna: [-0.31, 0.268, 0.486] }[
-    pilot
-  ]
+  const wings = {
+    fox: [0.13, -0.04, 0.636],
+    pip: [-0.01, -0.07, 0.602],
+    blaze: [-0.12, -0.08, 0.62],
+    luna: [-0.31, 0.268, 0.486]
+  }[pilot]
   const trails = [-1, 1].map((side) => trail(scene, side, wings))
   const wave = gust(scene)
   const box = pickup(scene)
@@ -139,6 +149,7 @@ export async function createWorld(
   const wheels = {
     fox: { base: 1.177, contact: [0.22, 0.157] },
     pip: { base: 1.66, contact: [0.13, 0.18] },
+    blaze: { base: 1.005, contact: [0.09, 0.15] },
     luna: { base: 1.18, contact: [0.28, 0.03] }
   }
   let time = 0,
@@ -159,9 +170,10 @@ export async function createWorld(
       if (index >= 0 && Math.abs(race.rivals[index].distance - race.distance) < 65)
         tape?.mark('Spinout', index + 1)
     }
+    if (name === 'mist') passing = time
     if (name === 'word' || name === 'earned') passing = time
     if (name === 'miss') miss = time
-    if (name === 'tumble' || name === 'chain') {
+    if (name === 'tumble' || name === 'chain' || (name === 'move' && value === 'barrel roll')) {
       rollStart = time
     }
     if (name === 'use' && value === 'boost') discharge = time
@@ -260,15 +272,15 @@ export async function createWorld(
     rescue.scale.setScalar(1.84)
     others.forEach(({ obj, spin }, i) => {
       const r = race.rivals[i]
-      const s = r.distance - (i ? 26 : 22) * (1 - smooth(r.distance / 35))
+      const s = r.distance - (i === 2 ? 13 : i ? 26 : 22) * (1 - smooth(r.distance / 35))
       obj.visible = !landing && !rolling && !r.finished && Math.abs(d - s) < 210
       obj.position.copy(
         path.at(
           s,
           r.lane * 4.8,
           T.MathUtils.lerp(
-            -7 + (r.key === 'pip' ? 1.316 : 0.94) * scale,
-            0.45 + Math.sin(time + i) * 0.48,
+            -7 + (r.key === 'pip' ? 1.316 : r.key === 'blaze' ? 0.8 : 0.94) * scale,
+            (i === 2 ? 3.6 : 0.45) + Math.sin(time + i) * 0.48,
             smooth((s + 3) / 32)
           )
         )
@@ -336,7 +348,8 @@ export async function createWorld(
     camera.lookAt(target)
     if (motion) camera.rotateZ(bank * 0.24)
     sky.draw(motion ? time : 0, frame.quality, flyers)
-    course(time, d, frame.quality)
+    course(motion ? time : 0, d, frame.quality)
+    arena?.(motion ? time : 0, d, frame.quality)
     sun.target.position.copy(plane.position)
     sun.position.copy(plane.position).add(sunOffset)
     wind(d, motion ? 0.2 * speed + 0.6 * boost : 0, aspect)
@@ -413,6 +426,7 @@ export async function createWorld(
     camera.updateProjectionMatrix()
     sky.draw(clock, frame.quality, flyers)
     course(clock, d, frame.quality)
+    arena?.(clock, d, frame.quality)
     sun.target.position.copy(target.position)
     sun.position.copy(target.position).add(sunOffset)
     ribbons(a.rollout, path, race.approachTime)

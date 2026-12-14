@@ -103,7 +103,7 @@ export async function hangar(panel, initial, best, prefs, change) {
  <button data-pilot="${key}" aria-label="${p.name}, ${p.vehicle}">
  <img src="/static/sky/${key}-front.webp" alt="">
  <span>${p.name}<small>${p.vehicle}</small></span>
- <em>${canFly(key, best) ? 'Select' : 'Finish ' + routes[p.course].name}</em></button>`
+ <em>${canFly(key, best) ? 'Select' : key === 'blaze' ? 'Win the Grand Prix' : 'Finish ' + routes[p.course].name}</em></button>`
    )
    .join('')}</div>
  <div id="perk"></div><section id="paint"><div class="swatches">${paints.map(({ name, color }, n) => `<button style="--paint:${color}" aria-label="${name}" ${unlocked(n, best) ? '' : 'disabled'}></button>`).join('')}</div>
@@ -195,7 +195,7 @@ export async function hangar(panel, initial, best, prefs, change) {
     if (!frame) return
     try {
       const asset = viewing
-        ? await model({ fox: 'kit', pip: 'robot', luna: 'owl' }[pilot])
+        ? await model({ fox: 'kit', pip: 'robot', luna: 'owl', blaze: 'panda' }[pilot])
         : (await aircraft(pilot, paint)).obj
       if (dead || version !== revision) {
         release(asset)
