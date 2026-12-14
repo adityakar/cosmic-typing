@@ -78,6 +78,7 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
     const { offset, hint, options, held, timed, remaining, bee, streak } = race
     const spelling = bee?.entry
     const available = timed && remaining > 0
+    const rocketLesson = race.school && race.phase === 'race' && race.words === 6 && !race.resting
     const key = [
       race.phase,
       bee?.silent,
@@ -122,6 +123,7 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
           i
         ) => `<${options.length > 1 ? 'button data-choice="' + i + '"' : 'div'} class="ticket ${available ? 'pick' : ''} ${items[item]?.power === 2 ? 'rare' : ''}">
      ${available ? `<label>${badge(item)} ${items[item].name}</label>` : ''}
+     ${rocketLesson ? `<label>${badge('rocket')} Star Rocket</label>` : ''}
      <span id="${i ? 'second' : 'target'}">${[...(spelling ? bee.mask(offset) : word)].map((c, j) => '<i class="' + (j < offset ? 'correct' : j === offset ? 'current' : '') + '">' + c + '</i>').join('')}</span>
    </${options.length > 1 ? 'button' : 'div'}>`
       )
@@ -163,7 +165,6 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
       $('context').textContent = spelling.clue
       $('clue').disabled = blocked
       $('clue').classList.toggle('offer', bee.offerHint && !blocked)
-      $('listen').classList.toggle('talking', race.listening > 0 && !bee.silent)
       $('listen').querySelector('span').textContent = bee.silent ? 'Sound' : 'Replay'
       $('hint').textContent =
         bee.extra && mask.includes('_')
@@ -208,8 +209,9 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
     const next = String(value)
     if (el.textContent !== next) el.textContent = next
   }
-  function draw() {
+  function draw(speaking) {
     sync()
+    if (speaking !== undefined && race.bee?.entry) $('listen').classList.toggle('talking', speaking)
     const r = race
     $('scene').classList.toggle('on-ground', r.phase === 'rollout')
     $('scene').classList.toggle('on-grid', r.phase === 'launch')
@@ -223,18 +225,24 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
     $('instructions').hidden = r.done || r.phase === 'rollout' || r.resting
     if (r.choice && !r.school)
       $('picks').querySelector('i').style.transform = 'scaleX(' + r.pickTime / classes[r.mode].pick + ')'
-    const coaching = r.school && r.phase === 'race' && !r.choice
+    const coaching = r.school && r.phase === 'race' && !r.choice && !r.highlight
     const action = keys ? 'Tap' : 'Press Space for'
     const coach = coaching
       ? r.held
         ? action + ' ' + items[r.held].name + '!'
         : r.glide
-          ? r.shield
-            ? 'Watch your shield block the hit!'
-            : r.boost && r.pickups
-              ? 'Boost! Feel the speed!'
-              : 'Look up and glide!'
-          : 'Type the word to fly!'
+          ? r.words === 7
+            ? r.shots.length
+              ? 'Watch Luna!'
+              : 'Nice spinout!'
+            : r.shield
+              ? 'Watch your shield block the hit!'
+              : r.boost && r.pickups
+                ? 'Boost! Feel the speed!'
+                : 'Look up and glide!'
+          : r.words === 6
+            ? 'Type rocket to earn it!'
+            : 'Type the word to fly!'
       : ''
     $('coach').hidden = !coach
     update($('coach'), coach)

@@ -221,7 +221,7 @@ function settings() {
     <p>Three words earn a power. Tap a card or press ← or →. In Sunset Canyon, pick a card and type its word before time runs out. Longer words earn stronger powers.</p>
     <p>Tap your gold button or press Space. Boost speeds you up. Shield blocks one hit. Star Rocket spins one pilot ahead. Cyclone spins both rivals. If you have no protection, type three clean letters for one emergency dodge per lap.</p>
     <p>Choose 1–5 laps. Type launch during the countdown. Get it right before GO without a mistake for a Perfect Launch boost! Type land on approach. Five clean words trigger overdrive. Practice has no rivals or stalls.</p>
-    <p>In Aurora Peaks, listen and spell the whole word using Indian English spellings. Press ← to hear it again or → for a letter. After three clean spellings, earn a boost. Replay as often as you like.</p>
+    <p>In Aurora Peaks, listen and spell the whole word using Indian English spellings. Press ← to hear it again or → for a letter. After three clean spellings, earn a boost. If you get stuck, you’ll hear the word again once. Replay as often as you like.</p>
     <p>Use ← → to pick a course and Esc to pause.</p>
     </div>
     <div id="mix">
@@ -379,7 +379,7 @@ function offerSchool() {
     icon('close') +
     '</button><div class="schoolIntro">' +
     wings +
-    '<h2 id="heading">Flight School</h2><p>Learn to fly, collect a boost and try your shield with a friendly pilot.</p><p>One lap · No losing</p>' +
+    '<h2 id="heading">Flight School</h2><p>Try Boost and Shield, then send a Star Rocket after Luna!</p><p>One lap · No losing</p>' +
     '<button id="lesson" class="gold">Fly with Kit</button><button id="skipSchool" class="blue">Skip to race</button></div>'
   panel.querySelector('.close').onclick = () => panel.close()
   $('lesson').onclick = () => launch(true)
@@ -479,7 +479,7 @@ function tick(now) {
     flight.advance(dt)
     if (count !== Math.ceil(flight.countdown)) audio.note(count === 1 ? 5 : 1)
     react()
-    instruments.draw()
+    instruments.draw(!!audio.wordSource)
     world?.draw(dt)
     audio.engine(flight)
     if (flight.done) {
@@ -619,8 +619,10 @@ function react() {
       case 'decoy': {
         const self = value.target === flight.pilot
         if (name === 'decoy' && self) audio.say('decoy', true)
-        if (name === 'impact') audio.play(value.kind === 'rocket' ? 'hit' : 'burst')
-        else audio.play(name === 'absorb' ? 'repel' : 'flares')
+        if (name === 'impact') {
+          audio.play(value.kind === 'rocket' ? 'hit' : 'burst')
+          if (flight.school && !self) audio.say('great', true)
+        } else audio.play(name === 'absorb' ? 'repel' : 'flares')
         if (!self)
           feedback.push(
             pilots[value.target].name +
@@ -730,7 +732,8 @@ function back() {
 function pause() {
   if (!flight || flight.done || panel.open) return
   flight.paused = true
-  flight.highlight = null
+  // Keep an in-progress camera shot at its current frame until resume.
+  flight.resumeWord = !!flight.bee?.entry && !!audio.wordSource
   audio.stop()
   panel.innerHTML = `<h2 id="heading">${flight.school ? 'Flight School' : 'Race paused'}</h2><p>${routes[flight.id].name} · Lap ${flight.lap} of ${flight.laps}</p>
  <img class="pilot" src="/static/sky/${pilot}-front.webp" alt="">
@@ -749,7 +752,7 @@ function resume() {
   flight.paused = false
   audio.configure(prefs)
   audio.music(['soar', 'sunset', 'aurora'][flight.id])
-  if (flight.bee?.entry) audio.pronounce(flight.bee)
+  if (flight.resumeWord && flight.bee?.entry) audio.pronounce(flight.bee)
   if (flight.school && flight.held) audio.say(flight.held + (prefs.keys ? 'tap' : 'key'), true)
   document.activeElement?.blur()
 }
@@ -794,7 +797,7 @@ function finish() {
     panel.innerHTML =
       '<div class="schoolIntro">' +
       wings +
-      '<h2 id="heading">Junior Pilot Wings!</h2><p>You can fly, glide, boost and block a hit.</p><button class="gold" id="startRace">Race now</button><button class="blue" id="homeBtn">Home</button></div>'
+      '<h2 id="heading">Junior Pilot Wings!</h2><p>You boosted, blocked a hit and spun Luna out!</p><button class="gold" id="startRace">Race now</button><button class="blue" id="homeBtn">Home</button></div>'
     $('startRace').onclick = () => launch()
     $('homeBtn').onclick = back
     audio.say('wing', true)

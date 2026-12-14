@@ -6,7 +6,7 @@ Choose a course with the arrow keys, choose a class, and press Enter to fly. Cho
 
 ## Flight School
 
-On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise choosing and using Boost and Shield in either order, and earn Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
+On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise Boost and Shield in either order, then type `rocket` and use your Star Rocket for a cinematic spinout before earning Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
 
 ## The race
 
@@ -45,7 +45,7 @@ Scores are tracked by lap count. Records and preferences are local to each brows
 
 ## Aurora Peaks Spelling Bee
 
-Select the third course. The coach handles all instructions. Listen for Niharika’s spelling prompts and type every letter, including the visible ones. Replay with ← or request a hint with →. Touch controls do the same. After two errors, Hint lights up. A replay does not reset the listening allowance. A written clue helps distinguish similar sounds and extra letters appear if audio is unavailable.
+Select the third course. The coach handles all instructions. Listen for Niharika’s spelling prompts and type every letter, including the visible ones. Replay with ← or request a hint with →. Touch controls do the same. After two errors, Hint lights up. Two consecutive mistakes or a pause in typing prompt one automatic repeat per word. A manual replay also satisfies the reminder. Neither resets the listening allowance. A written clue helps distinguish similar sounds and extra letters appear if audio is unavailable.
 
 There are 75 words per class. Practice shows about half of the letters, Rookie the first and last, Racer the first, and Ace starts with blanks. Only Practice highlights the next keyboard key on ordinary typing prompts. Spelling prompts never highlight a key. Item choices stay visible and do not count as spelling words.
 

@@ -97,7 +97,7 @@ test('Sunset allows a tap to select, but all letters must still be earned', () =
   word(r)
   assert.equal(r.held, b.item)
 })
-test('school teaches both powers in either order and waits for the learner', () => {
+test('school teaches Boost and Shield in either order, then one player-triggered cinematic', () => {
   for (const pick of [0, 1]) {
     const r = start(0, 'rookie', true)
     assert.equal(r.length, LAP)
@@ -112,7 +112,19 @@ test('school teaches both powers in either order and waits for the learner', () 
     for (let i = 0; i < 40 && r.phase === 'race'; i++) {
       if (r.held) {
         seen.push(r.held)
-        r.use()
+        if (r.held === 'rocket') {
+          r.advance(12)
+          assert.equal(r.shots.length, 0)
+          assert.ok(!r.highlight && !r.options.length)
+          assert.ok(r.use())
+          assert.equal(r.shots[0].source, r.pilot)
+          r.advance(2.9)
+          assert.equal(r.highlight?.key, r.rivals[1].key)
+          assert.ok(r.rivals[1].spin > 0)
+          assert.equal(r.options.length, 0)
+          r.advance(2)
+          assert.ok(!r.highlight && !r.options.length)
+        } else r.use()
       } else if (r.glide) clear(r)
       else if (r.choice) r.choose(0)
       else {
@@ -120,7 +132,9 @@ test('school teaches both powers in either order and waits for the learner', () 
         word(r)
       }
     }
-    assert.deepEqual(seen.sort(), ['boost', 'shield'])
+    assert.equal(seen[2], 'rocket')
+    assert.deepEqual(seen.sort(), ['boost', 'rocket', 'shield'])
+    assert.equal(r.events.filter((e) => e.name === 'highlight').length, 1)
     assert.ok(r.events.some((e) => e.name === 'block'))
     assert.ok(r.phase !== 'race')
     type(r, 'land')
@@ -198,4 +212,28 @@ test('boost plumes share the sky volume and release the effect as boost expires'
   assert.equal(pair.children.filter((m) => m.material.isNodeMaterial).length, 2)
   jets(false, 2.1, false)
   assert.ok(!pair.visible)
+})
+
+test('a slow student can use Star Rocket before landing with the cinematic turned off', () => {
+  const r = start(0, 'rookie', true)
+  r.cinematic = false
+  for (let n = 0; n < 7; n++) {
+    r.advance(9)
+    word(r)
+    clear(r)
+    if (r.choice) r.choose(0)
+    if (r.held && r.held !== 'rocket') {
+      r.use()
+      clear(r)
+    }
+  }
+  r.advance(90)
+  assert.equal(r.held, 'rocket')
+  assert.equal(r.phase, 'race')
+  r.use()
+  assert.equal(r.shots[0].target, 'luna')
+  r.advance(3)
+  assert.ok(r.events.some((e) => e.name === 'impact' && e.value.kind === 'rocket'))
+  assert.equal(r.highlights, 0)
+  assert.equal(r.shots.length, 0)
 })

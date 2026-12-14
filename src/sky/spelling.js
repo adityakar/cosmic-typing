@@ -45,6 +45,8 @@ export class SpellingBee {
     this.lastWord = this.entry.word
     this.shown = new Set()
     this.errors = 0
+    this.repeated = false
+    this.progress()
     this.extra = ''
     this.assisted = false
     this.offerHint = false
@@ -69,7 +71,22 @@ export class SpellingBee {
       .join('')
   }
 
+  // Count the thinking pause after the first reading or the last right key.
+  // A manual replay fulfils the reminder too. Neither kind restarts lift or WPM.
+  progress() {
+    this.stalled = 0
+    this.consecutiveMisses = 0
+  }
+
+  needsRepeat(step, grace) {
+    if (!this.entry || this.silent || this.repeated) return false
+    this.stalled += step
+    const delay = this.consecutiveMisses >= 2 ? 0.55 : Math.min(3.5, Math.max(1.5, grace - 2.5))
+    return this.stalled >= delay
+  }
+
   mistake() {
+    if (++this.consecutiveMisses === 2) this.stalled = 0
     this.errors++
     this.offerHint = this.errors >= 2
   }

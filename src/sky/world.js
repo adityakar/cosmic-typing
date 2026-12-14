@@ -180,7 +180,13 @@ export async function createWorld(
     if (signal.aborted) return
     frame.measure(dt)
     sun.castShadow = frame.quality > 0
-    const focus = race.highlight
+    // In the last lesson, reach Luna just as the sparks appear. Ordinary
+    // races still wait for a confirmed spinout before moving the camera.
+    const passingShot = race.school && race.cinematic && race.shots.find((s) => s.source === pilot)
+    const leadTime = 0.4
+    const focus =
+      race.highlight ||
+      (passingShot && passingShot.left < leadTime ? { key: passingShot.target, elapsed: 0 } : null)
     const simDt = dt * race.timeScale
     time += Math.min(simDt, 0.1)
     const starting = race.phase === 'launch',
@@ -267,20 +273,24 @@ export async function createWorld(
           )
         )
       )
+      if (motion && race.school && r.spin) {
+        obj.position.y += Math.sin((Math.PI * r.spin) / 1.85) * 1.75
+      }
       obj.scale.setScalar(3.25 * scale)
       orient(obj, s, path.bank(s) + (motion ? r.spin * 4 : 0), 0.06)
       spin?.(time)
     })
     const follow = path.at(d - 9.6, side * 0.38, 3.7 + height * 0.88)
     const target = path.at(d + 12, side * 0.46, 0.45 + height * 0.82)
-    if (motion && race.glide && !focus && race.glideLength >= 0.9) {
+    if (motion && race.glide && race.glideLength >= 0.9) {
       const pull = smooth(Math.sin((Math.PI * race.glide) / race.glideLength))
       follow.lerp(path.at(d - 12.6, side * 0.38 + 2.6, 4.7 + height * 0.88), pull)
       target.lerp(plane.position, pull * 0.32)
     }
     if (focus) {
       const t = focus.elapsed / 1.8
-      const shot = smooth(t / 0.19) * smooth((1 - t) / 0.26)
+      const approach = race.school ? (passingShot ? 1 - passingShot.left / leadTime : 1) : t / 0.19
+      const shot = smooth(approach) * smooth((1 - t) / 0.26)
       const subject =
         focus.key === pilot ? plane : others[race.rivals.findIndex((r) => r.key === focus.key)].obj
       const at = subject.position
@@ -289,9 +299,12 @@ export async function createWorld(
       )
       const wing = off.clone().cross(new T.Vector3(0, 1, 0))
       const angle = T.MathUtils.lerp(-0.72, 0.76, t)
+      // Luna flies the right lane. Shoot from inside the course so the
+      // hoops and their outer posts never pass between her and the camera.
+      const lateral = race.school ? -7.6 : 7.6
       const view = at
         .clone()
-        .addScaledVector(wing, Math.cos(angle) * 7.6)
+        .addScaledVector(wing, Math.cos(angle) * lateral)
         .addScaledVector(off, Math.sin(angle) * 7.6)
       view.y += 1.6 + Math.sin(t * Math.PI)
       follow.lerp(view, shot)

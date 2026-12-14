@@ -2,6 +2,15 @@ async (page) => {
   const check = (ok, message) => {
     if (!ok) throw new Error(message)
   }
+  // Observe the real decoded spelling segments, not just the UI indicator.
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start
+    window.readings = []
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer?.duration > 30 && args.length === 3) window.readings.push(args.slice(1))
+      return start.apply(this, args)
+    }
+  })
   await page.reload()
   await page.click('#welcomeFull')
   await page.click('#slide')
@@ -21,10 +30,16 @@ async (page) => {
   const initial = await page.locator('#target').textContent()
   check(initial.includes('_'), 'spelling exposed')
   check(!(await page.locator('#deck .mark').count()), 'revealed spelling key')
-  await page.click('#listen')
+  await page.waitForFunction(() => window.readings.length === 2, null, { timeout: 6500 })
+  const reads = await page.evaluate(() => window.readings)
+  check(JSON.stringify(reads[0]) === JSON.stringify(reads[1]), 'automatically repeated a different word')
   const wrong = initial[0] === 'a' ? 'z' : 'a'
   await page.keyboard.type(wrong + wrong)
   check(await page.locator('#clue.offer').count(), 'no help after two errors')
+  await page.waitForTimeout(870)
+  check(await page.evaluate(() => window.readings.length === 2), 'repeated more than once')
+  await page.click('#listen')
+  await page.waitForFunction(() => window.readings.length === 3, null, { timeout: 1800 })
   await page.click('#clue')
   check(initial !== (await page.locator('#target').textContent()), 'hint did not help')
   await page.click('#sound')

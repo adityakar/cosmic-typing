@@ -182,3 +182,85 @@ test('a completed word is not immediately repeated even when the shuffled deck r
   assert.equal(bee.lastWord, last.word)
   assert.notEqual(bee.next().word, last.word)
 })
+
+const spoken = (r) => r.events.filter((e) => e.name === 'speak')
+const miss = (r) => r.type(r.bee.entry.word[r.offset] === 'a' ? 'x' : 'a')
+
+test('a silent pause earns one automatic repeat, then manual replays only', () => {
+  const r = begin()
+  const original = r.bee.entry
+  r.advance(r.listening + 2)
+  r.paused = true
+  r.advance(15)
+  assert.equal(spoken(r).length, 1)
+  r.paused = false
+  r.advance(1.7)
+  assert.deepEqual(
+    spoken(r).map((e) => e.value),
+    [original, original]
+  )
+  assert.equal(r.listening, 0)
+  assert.equal(r.misses, 0)
+  assert.equal(r.bee.assisted, false)
+  r.advance(10)
+  assert.equal(spoken(r).length, 2)
+  r.replay()
+  r.replay()
+  assert.equal(spoken(r).length, 4)
+})
+
+test('two consecutive mistakes repeat the word after a beat without clearing correct letters', () => {
+  const r = begin()
+  r.advance(r.listening)
+  const original = r.bee.entry
+  miss(r)
+  r.type(original.word[0])
+  miss(r)
+  r.advance(0.8)
+  assert.equal(spoken(r).length, 1)
+  miss(r)
+  assert.equal(spoken(r).length, 1)
+  r.advance(0.8)
+  assert.equal(spoken(r).length, 2)
+  assert.equal(r.offset, 1)
+  assert.equal(r.misses, 3)
+  miss(r)
+  miss(r)
+  r.advance(4)
+  assert.equal(spoken(r).length, 2)
+  type(r, original.word.slice(1))
+  r.advance(r.glide + 0.05)
+  assert.equal(spoken(r).length, 3)
+  r.advance(r.listening + 3.7)
+  assert.equal(spoken(r).length, 4)
+})
+
+test('correct progress cancels a pending mistake repeat and resets the idle wait', () => {
+  const r = begin()
+  const word = r.bee.entry.word
+  r.advance(r.listening + 3)
+  miss(r)
+  miss(r)
+  r.type(word[0])
+  r.advance(3)
+  assert.equal(spoken(r).length, 1)
+  r.advance(0.7)
+  assert.equal(spoken(r).length, 2)
+})
+
+test('manual replay, a muted game, and switching to approach do not cause a surprise echo', () => {
+  for (const action of ['replay', 'mute', 'approach']) {
+    const r = begin()
+    r.advance(r.listening + 0.3)
+    miss(r)
+    miss(r)
+    if (action === 'replay') r.replay()
+    if (action === 'mute') r.bee.silent = true
+    if (action === 'approach') {
+      r.distance = r.length - 90
+      r.speed = 24
+    }
+    r.advance(6)
+    assert.equal(spoken(r).length, action === 'replay' ? 2 : 1)
+  }
+})

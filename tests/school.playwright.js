@@ -52,7 +52,7 @@ async (page) => {
         }
       }
     }
-    check(used.join(',') === 'shield,boost', 'both lessons in the chosen order')
+    check(used.join(',') === 'shield,boost,rocket', 'three powers in the chosen order')
     check(await tab.locator('#startRace').isVisible(), 'graduation')
     const saved = await tab.evaluate(() => JSON.parse(localStorage.getItem('sky-sprint-v1')))
     check(saved.prefs.wings && !saved.best.length, 'school award or record isolation')

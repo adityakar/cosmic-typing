@@ -3,6 +3,7 @@ import { SpellingBee } from './spelling.js'
 import { pilots } from './flight.js'
 
 export const LAP = 960
+const schoolHold = 630
 export const classes = {
   practice: { name: 'Practice', pace: 10, idle: Infinity, speed: 0.65, glide: 2, pick: 8 },
   rookie: { name: 'Rookie', pace: 11, idle: 7, speed: 0.65, glide: 2, pick: 8 },
@@ -109,6 +110,7 @@ export class Race {
     if (school) {
       laps = 1
       mode = 'practice'
+      pilot = 'fox'
       id = 0
     }
     this.laps = Number.isInteger(laps) && laps >= 1 && laps <= 5 ? laps : 2
@@ -185,7 +187,13 @@ export class Race {
   }
 
   replay() {
-    if (this.active && this.bee?.entry) this.emit('speak', this.bee.entry)
+    if (!this.active || !this.bee?.entry) return
+    this.bee.repeated = true
+    this.emit('speak', this.bee.entry)
+  }
+
+  get lessonPending() {
+    return this.school && (this.pickups < 3 || !!this.held)
   }
 
   get resting() {
@@ -265,7 +273,7 @@ export class Race {
           'sea',
           'wing',
           'cloud',
-          'wind',
+          'rocket',
           'air',
           'bird',
           'loop',
@@ -310,6 +318,7 @@ export class Race {
       this.emit('miss')
       return
     }
+    this.bee?.progress()
     this.hint = false
     this.waiting = false
     if (this.options.length > 1) {
@@ -362,6 +371,7 @@ export class Race {
         this.emit('coach', 'glide')
         hold = 3
       }
+      if (this.words === 7) this.award('rocket')
       if (this.words === 5 && this.pickups === 1)
         this.award(this.firstPower === 'shield' ? 'boost' : 'shield')
     }
@@ -436,15 +446,16 @@ export class Race {
     target.immune = target === this ? 5 : 2.6
     this.emit('impact', data)
     const close = Math.abs(this.distance - target.distance) < 58
+    const lesson = this.school && source === this.pilot && target !== this && kind === 'rocket'
     if (
       (source === this.pilot || target === this) &&
-      !this.school &&
+      (!this.school || lesson) &&
       this.cinematic &&
       this.phase === 'race' &&
       !this.warning &&
       !this.recovering &&
       !this.waiting &&
-      this.distance > 110 &&
+      (lesson || this.distance > 110) &&
       this.length - this.distance > 176 &&
       close &&
       this.highlights < 2 &&
@@ -483,7 +494,10 @@ export class Race {
     if (this.phase !== 'race' || !this.active || !this.held || this.recovering) return false
     let item = this.held
     this.held = null
-    if (item === 'rocket' && !this.fire(this, this.aheadOf(this)[0])) item = 'boost'
+    if (item === 'rocket') {
+      const rival = this.school ? this.rivals.find((r) => r.key === 'luna') : this.aheadOf(this)[0]
+      if (!this.fire(this, rival)) item = 'boost'
+    }
     const attack = item === 'cyclone'
     const targets = attack
       ? this.rivals.filter((r) => !r.finished && !r.immune).sort((a, b) => b.distance - a.distance)
@@ -496,6 +510,11 @@ export class Race {
     this.strong = false
     if (this.school) {
       this.firstPower ??= item
+      // Leave the sky clear through the launch, spin and return to chase view.
+      if (item === 'rocket') {
+        this.rest(5.5)
+        return true
+      }
       this.rest(item === 'shield' ? 5.4 : 3.65)
       if (item === 'shield') {
         const coach = this.rivals[0]
@@ -600,6 +619,7 @@ export class Race {
     if (this.waiting) return
 
     const grace = classes[this.mode].idle
+    if (!hearing && !this.highlight && this.bee?.needsRepeat(step, grace)) this.replay()
     if (!hearing && !this.resting) this.power *= Math.exp(-step / 2.65)
     const thrust = Math.min(this.power, 1.1)
     const target =
@@ -645,7 +665,8 @@ export class Race {
 
   advanceDistance(step) {
     const previous = this.lap
-    const limit = this.school && (this.pickups < 2 || this.held || this.shots.length) ? 630 : this.length
+    // Reserve the home straight for the student's own launch, even after a long wait.
+    const limit = this.lessonPending ? schoolHold : this.length
     this.distance = Math.min(limit, this.distance + this.speed * step)
     if (this.lap !== previous) this.emit('lap')
     // Give hesitant spellers time to complete a word before changing to the
@@ -685,7 +706,8 @@ export class Race {
       for (const key of ['spin', 'boost', 'shield']) r[key] = Math.max(0, r[key] - step)
       if (this.school) {
         const gap = this.distance + (i ? 9 : -7) - r.distance
-        r.speed = Math.max(0, this.speed + gap * 0.7)
+        const formationSpeed = this.lessonPending && this.distance >= schoolHold ? 0 : this.speed
+        r.speed = Math.max(0, formationSpeed + gap * 0.7) * (r.spin ? 0.45 : 1)
         r.distance += step * r.speed
         return
       }
