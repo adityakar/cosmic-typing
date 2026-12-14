@@ -455,6 +455,7 @@ async function launch(lesson = false) {
   instruments = makeHud(game, flight, prefs.keys, avatar, type, use, help, choose)
   controls()
   audio.configure(prefs)
+  audio.prepareEngine()
   audio.music(music[course])
   if (flight.bee) audio.prepareWords(flight.bee.level)
   const intro = briefing(game, course, flight.mode, flight.laps, prefs.keys, school)
@@ -523,23 +524,17 @@ function banter(key, action) {
     flight.threat ||
     flight.phase !== 'race' ||
     flight.warning ||
-    flight.time < (flight.nextChat ?? 8)
+    flight.time < 8
   )
     return
-  flight.nextChat = flight.time + 12
-  audio.say(key + '-' + action)
+  audio.banter(key, action)
 }
 function tick(now) {
   const dt = Math.min(1, Math.max(0, (now - previousTick) / 1000))
   previousTick = now
   if (!flight.paused) {
     const count = Math.ceil(flight.countdown)
-    const position = flight.place
     flight.advance(dt)
-    if (flight.phase === 'race' && flight.distance > 105 && flight.place !== position) {
-      const passing = flight.place < position ? flight : flight.aheadOf(flight)[0]
-      if (passing) banter(passing.key, 'pass')
-    }
     if (count !== Math.ceil(flight.countdown)) audio.note(count === 1 ? 5 : 1)
     react()
     instruments.draw(!!audio.wordSource)
@@ -687,6 +682,9 @@ function react() {
       case 'launch':
         if (value.source === flight.pilot) audio.play('latch')
         if (value.target === flight.pilot && !flight.school) audio.say('rocket', true)
+        break
+      case 'overtake':
+        banter(value, 'pass')
         break
       case 'impact':
       case 'absorb':

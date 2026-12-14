@@ -1,3 +1,4 @@
+import { ShotClock } from './film-clock.js'
 import { chapter } from './cup.js'
 import { routes } from './flight.js'
 import { classes } from './race.js'
@@ -26,9 +27,10 @@ const scenes = [
       [
         [0.15, 'dream', 'Kit', 'Next year… that’s going to be me.'],
         [3.4, 'odds', 'Pip', 'According to my calculations, your chances of winning are…'],
-        // Kit opens his mouth at 7.71 s. The clip has an 80 ms lead-in.
-        [7.6, 'pip', 'Kit', 'Pip!'],
-        [8.45, 'improve', 'Pip', '…improving!']
+        // The final field overrides the cue for the portrait edit. Kit
+        // opens his mouth at 7.42 s there and 7.71 s in landscape.
+        [7.6, 'pip', 'Kit', 'Pip!', 7.31],
+        [8.45, 'improve', 'Pip', '…improving!', 8.16]
       ]
     ],
     [
@@ -125,127 +127,198 @@ export function grandPrix(cup, prefs, begin, ceremony) {
   hub.querySelector('#continueCup').focus({ preventScroll: true })
 }
 
-// The scene clock is independent of the network. Blocked playback, reduced
-// motion and missing files all use the same illustrated and captioned cut.
+// The shot owns a single media element. Lock the orientation for the
+// current cut so rotation can't restart a download or move a dialogue cue.
 export function shortFilm(index, audio, prefs, done) {
   const dialog = document.createElement('dialog')
   dialog.id = 'movie'
   dialog.setAttribute('aria-label', 'Grand Prix story')
   dialog.innerHTML =
-    '<div class="picture"></div><div class="dialogue" aria-live="polite"><b></b><p></p></div><button id="skipFilm">Skip ▸▸</button>'
+    '<div class="picture"><img alt="" fetchpriority="high"></div><div class="dialogue" aria-live="polite"><b></b><p></p></div><button id="skipFilm">Skip ▸▸</button><button id="playFilm" hidden>▶ Play video</button>'
   document.body.append(dialog)
-  const photo = dialog.querySelector('.picture'),
-    speaker = dialog.querySelector('b'),
-    line = dialog.querySelector('p')
-  let shot = 0,
-    elapsed = 0,
-    cue = 0,
-    frame,
-    last = performance.now(),
-    video
+  const photo = dialog.querySelector('.picture')
+  const speaker = dialog.querySelector('b')
+  const line = dialog.querySelector('p')
   const clips = scenes[index]
+  const playButton = dialog.querySelector('#playFilm')
+  const poster = photo.querySelector('img')
+  let preview
+  const path = (name, portrait) => '/static/sky/story/' + (portrait ? 'portrait/' : '') + name
+  let shot = 0,
+    cue,
+    frame,
+    video,
+    clock,
+    pausedLine,
+    lines
+  let last = performance.now()
+
   function release() {
-    if (!video) return
-    video.pause()
-    video.removeAttribute('src')
-    video.load()
-    video.remove()
+    const current = video
+    if (!current) return
     video = null
+    playButton.hidden = true
+    current.onerror = current.onprogress = null
+    current.pause()
+    current.removeAttribute('src')
+    current.load()
+    current.remove()
   }
+
+  function endShot() {
+    video?.pause()
+    audio.releaseLines(lines.map((entry) => entry[1]))
+    pausedLine = null
+  }
+
   function finish() {
+    if (!dialog.open) return
     cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange', visibility)
+    endShot()
     release()
     dialog.close()
     dialog.remove()
-    audio.speaker?.pause()
     done()
   }
+
+  function play(current) {
+    const cut = clock
+    current.play().catch((error) => {
+      if (error.name === 'AbortError' || current !== video || cut !== clock || document.hidden) return
+      if (error.name === 'NotAllowedError') playButton.hidden = false
+      else release()
+    })
+  }
+
+  playButton.onclick = () => {
+    if (!video) return
+    playButton.hidden = true
+    clock.resume()
+    play(video)
+  }
+
   function show() {
-    const [name, , lines] = clips[shot]
-    audio.prepareLines(lines.map((entry) => entry[1]))
-    const base = '/static/sky/story/' + name
-    photo.style.backgroundImage = 'url(' + base + '.webp)'
+    const [name, , script] = clips[shot]
+    const portrait = matchMedia('(orientation: portrait)').matches
+    const base = path(name, portrait)
+    clock = new ShotClock()
+    cue = 0
+    pausedLine = null
+    lines = portrait
+      ? script.map(([at, key, who, words, tallAt]) => [tallAt ?? at, key, who, words])
+      : script
+    dialog.classList.toggle('portraitFilm', portrait)
     photo.dataset.shot = name
+    playButton.hidden = true
+    poster.src = base + '.webp'
+    preview = null
     speaker.textContent = line.textContent = ''
     if (prefs.motion && !navigator.connection?.saveData) {
-      const current = (video = document.createElement('video'))
-      current.muted = true
-      current.playsInline = true
-      current.src = base + '.mp4'
-      current.onplaying = () => {
-        if (current !== video) return
-        if (elapsed - current.currentTime > 0.45) {
-          const ranges = current.buffered
-          const ready = Array.from(
-            { length: ranges.length },
-            (_, i) => ranges.start(i) <= elapsed && elapsed < ranges.end(i)
-          ).some(Boolean)
-          if (!ready || current.dataset.caughtUp) {
-            release()
-            return
-          }
-          current.dataset.caughtUp = 'true'
-          current.currentTime = elapsed
-        }
-        current.style.opacity = 1
-      }
+      // Preserve the playback element activated by the initial tap.
+      const current = (video ??= document.createElement('video'))
+      current.style.opacity = '0'
+      current.onprogress = () => clock.progress()
+      current.muted = current.defaultMuted = current.playsInline = true
+      current.preload = 'auto'
+      current.disablePictureInPicture = true
       current.onerror = () => {
-        current.style.opacity = 0
+        if (current === video) release()
       }
-      photo.append(current)
-      current.play().catch(() => {})
-    }
+      if (!current.isConnected) photo.append(current)
+      current.src = base + '.mp4'
+      current.load()
+      play(current)
+    } else release()
+    audio.prepareLines([lines[0][1]])
+  }
+
+  function startSound(name) {
     if (name === 'champ' || name === 'cup') audio.play('cheers')
     if (name === 'grid' || name === 'canyon') audio.play('pass')
     if (name === 'reveal') audio.play('swell')
   }
+
+  function pauseVoice() {
+    if (audio.speaker && !audio.speaker.paused) {
+      pausedLine = audio.speaker
+      pausedLine.pause()
+    }
+  }
+
+  function resumeVoice() {
+    if (pausedLine && pausedLine === audio.speaker && prefs.sound && prefs.voice && !pausedLine.ended)
+      pausedLine.play().catch(() => {})
+    pausedLine = null
+  }
+
   function visibility() {
     last = performance.now()
     if (document.hidden) {
       video?.pause()
+      pauseVoice()
       audio.pauseClips()
     } else {
-      video?.play().catch(() => {})
+      audio.ctx?.resume().catch(() => {})
+      if (video && !video.ended) {
+        clock.resume()
+        play(video)
+      } else resumeVoice()
       audio.music('midnight')
-      if (cue && prefs.sound && prefs.voice && !audio.speaker?.ended)
-        audio.speaker?.play().catch(() => {})
     }
   }
+
   function tick(now) {
+    const dt = Math.max(0, (now - last) / 1000)
+    last = now
     if (!document.hidden) {
-      elapsed += Math.max(0, Math.min(0.2, (now - last) / 1000))
-      if (elapsed >= clips[shot][1]) {
-        release()
-        if (++shot === clips.length) return finish()
-        elapsed = cue = 0
+      const started = clock.started,
+        stalled = clock.stalled
+      clock.tick(dt, video)
+      if (clock.fallback) release()
+      if (!started && clock.started) {
+        audio.prepareLines(lines.slice(1).map((entry) => entry[1]))
+        speaker.textContent = ''
+        playButton.hidden = true
+        if (video) video.style.opacity = '1'
+        startSound(clips[shot][0])
+      }
+      if (!started && !clock.started && clock.waiting > 0.55 && !speaker.textContent)
+        speaker.textContent = 'Film loading…'
+      if (!stalled && clock.stalled) pauseVoice()
+      if (stalled && !clock.stalled) resumeVoice()
+
+      const next = clips[shot + 1]
+      if (next && !preview && !navigator.connection?.saveData && clock.elapsed >= clips[shot][1] - 1.2) {
+        preview = new Image()
+        preview.fetchPriority = 'low'
+        preview.src = path(next[0], matchMedia('(orientation: portrait)').matches) + '.webp'
+      }
+      if (clock.elapsed >= clips[shot][1]) {
+        if (!next) return finish()
+        endShot()
+        shot++
         show()
       }
-      const entry = clips[shot][2][cue]
-      // Follow the actual frames when playing. Let the illustrated version
-      // take over if a video fails to start, stalls or ends early.
-      const playhead =
-        video && !video.ended && Math.abs(video.currentTime - elapsed) < 0.35
-          ? video.currentTime
-          : elapsed
-      if (entry && playhead >= entry[0]) {
+      let entry
+      while (clock.started && lines[cue] && clock.elapsed >= lines[cue][0]) entry = lines[cue++]
+      if (entry) {
         speaker.textContent = entry[2]
         line.textContent = entry[3]
         audio.say(entry[1], true)
-        cue++
       }
     }
-    last = now
     frame = requestAnimationFrame(tick)
   }
+
   dialog.oncancel = (e) => {
     e.preventDefault()
     finish()
   }
-  dialog.querySelector('button').onclick = finish
+  dialog.querySelector('#skipFilm').onclick = finish
   document.addEventListener('visibilitychange', visibility)
   dialog.showModal()
-  audio.music('midnight')
   show()
+  audio.music('midnight')
   frame = requestAnimationFrame(tick)
 }

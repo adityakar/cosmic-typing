@@ -10,7 +10,7 @@ Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight 
 
 On Midnight Circuit type a space between words. Use Enter or tap your item to activate it. The move itself works even with an item in the slot. Try `full speed` for a boost, `hold tight` for a shield and `barrel roll` to dodge. The final lap mixes in radio spelling. Win the Story final to unlock Blaze, Thunderbolt, Solar Gold paint for Kit and the Champion class. Champion uses the toughest spelling pack. A rematch keeps your medals.
 
-Skip any short with Skip or Escape. Each clip loads only when shown. Reduced motion and data saving use illustrated captions. Music, effects, dialogue and spelling prompts are local files.
+Choose **Skip** or press Escape at any point. Each scene loads one movie, with a separate portrait cut for phones held upright. Turning the screen keeps the current shot playing and selects the new framing on the next cut. If the browser blocks autoplay, tap **Play video**. Reduced motion, data saving and unavailable video use illustrated captions. Music, effects, dialogue and spelling prompts are local files.
 
 ## Flight School
 
@@ -78,6 +78,9 @@ playwright-cli -s=sky-test run-code --filename=tests/welcome.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/firstflight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/school.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/films.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/mobile-film.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/film-recovery.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/story-cuts.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/midnight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close
@@ -90,5 +93,6 @@ playwright-cli -s=bee-test close
 - `npm run build:aws` also creates the static build in `dist-aws/`.
 - `src/sky/race.js` is the fixed-step simulation and `src/sky/instruments.js` handles the race HUD.
 - `src/sky/world.js` follows a closed 3D course. Auto quality adjusts pixel density, shadow maps, cloud sampling and water reflections using frame timings. The Three.js WebGPU renderer uses TSL on both the WebGPU and WebGL2 backends. Ultra on WebGPU adds SSGI, SSR and FXAA. Desktop Auto uses them while frame time permits. Performance uses a simpler water material without a second scene render. To exercise WebGL2, append `?webgl` to the game URL. The lightweight view keeps the simulation running if 3D is unavailable.
+- For a Wi-Fi preview, run `npx vite preview --host YOUR_LAN_IP --port 5179 --strictPort --outDir dist-aws` after the static build on a trusted network. Vite serves byte ranges, including the two-byte probe used by WebKit. A static host that ignores Range requests may delay video playback.
 - The glass slider uses a local SVG displacement field. The wave captures the two game screens locally using three MIT source files from [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass/tree/ce60ac1563d41a28db965233eeb793e6608b7774/src/components/liquid-glass) in `vendor/liquid-glass/`. The temporary WebGL2 context is released before play. Reduced motion uses a fade.
 - See [credits and licenses](public/static/sky/credits.txt) for the artwork, models, sound and libraries.

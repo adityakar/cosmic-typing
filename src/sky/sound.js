@@ -111,11 +111,14 @@ export class AudioTrack {
   music(name) {
     if (this.track !== name) this.stop()
     this.track = name
-    this.play(name, true)
-    if (name !== 'hangar' && this.enabled) {
-      for (const cue of ['crank', 'cough', 'rev', 'motor'])
-        this.clips[cue] ??= new Audio('/static/sky/' + cue + '.mp3')
-    }
+    if (this.prefs.music) this.play(name, true)
+    else this.clips[name]?.pause()
+  }
+
+  prepareEngine() {
+    if (!this.enabled || !this.prefs.effects) return
+    for (const cue of ['crank', 'cough', 'rev', 'motor'])
+      this.clips[cue] ??= new Audio('/static/sky/' + cue + '.mp3')
   }
 
   // A single sprite for the current class. A late response may prepare
@@ -199,11 +202,41 @@ export class AudioTrack {
     }
   }
 
+  releaseLines(lines) {
+    for (const line of lines) {
+      const name = 'radio/' + line
+      const clip = this.clips[name]
+      if (!clip) continue
+      if (this.speaker === clip) this.speaker = null
+      clip.pause()
+      clip.removeAttribute('src')
+      clip.load()
+      this.gains[name]?.disconnect()
+      delete this.gains[name]
+      delete this.clips[name]
+    }
+  }
+
+  // Wall time covers cuts, glides and rematches without resetting a pilot’s
+  // cooldown. Only a line accepted by the voice mixer consumes a turn.
+  lastQuip = ''
+  nextChat = 0
+  pilotReady = new Map()
+  banter(key, action, now = performance.now() / 1000) {
+    const line = key + '-' + action
+    if (line === this.lastQuip || now < this.nextChat || now < (this.pilotReady.get(key) ?? 0)) return
+    if (!this.say(line)) return
+    this.lastQuip = line
+    this.nextChat = now + 12
+    this.pilotReady.set(key, now + 36)
+  }
+
   say(line, priority = false) {
     if (this.wordSource) return
     if (priority) this.speaker?.pause()
     if (!this.enabled || !this.prefs.voice || (this.speaker && !this.speaker.paused)) return
     this.speaker = this.play('radio/' + line)
+    return this.speaker
   }
 
   play(name, loop = false) {

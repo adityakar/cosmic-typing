@@ -11,8 +11,11 @@ test('standalone artwork fits the web image budget including the race loading sc
   const story = images.filter((f) => f.includes('sky/story/'))
   const extra = images.filter((f) => /\/(blaze-front|fox-front4|midnight-card|moon)\.webp$/.test(f))
   const total = (files) => files.reduce((n, f) => n + fs.statSync(path.join('public', f)).size, 0)
-  assert.equal(story.length, 7)
-  assert.ok(total(story) < 850000)
+  for (const portrait of [true, false]) {
+    const posters = story.filter((f) => f.includes('/portrait/') === portrait)
+    assert.equal(posters.length, 7)
+    assert.ok(total(posters) < 850000)
+  }
   assert.ok(total(extra) < 175000)
   assert.ok(images.every((f) => fs.statSync(path.join('public', f)).size < 240000))
   const bytes = images
@@ -49,16 +52,17 @@ test('model textures and compressed mesh streams fit in their buffers and transf
   assert.ok(bytes < 8600000, 'total texture bytes ' + bytes)
 })
 
-test('shorts stream from the start, one clip at a time, within the optional film budget', () => {
-  const folder = 'public/static/sky/story'
-  const files = fs.readdirSync(folder).filter((f) => f.endsWith('.mp4'))
-  assert.equal(files.length, 7)
-  let total = 0
-  for (const f of files) {
-    const bytes = fs.readFileSync(path.join(folder, f))
-    assert.ok(bytes.indexOf('moov') > 0 && bytes.indexOf('moov') < bytes.indexOf('mdat'))
-    assert.ok(bytes.length < 3800000)
-    total += bytes.length
-  }
-  assert.ok(total < 18500000)
-})
+for (const orientation of ['landscape', 'portrait']) {
+  test(orientation + ' shorts stream from the start and stay within the per-player film budget', () => {
+    const folder = 'public/static/sky/story' + (orientation === 'portrait' ? '/portrait' : '')
+    let total = 0
+    for (const name of ['champ', 'dream', 'grid', 'canyon', 'radio', 'reveal', 'cup']) {
+      assert.ok(fs.existsSync(path.join(folder, name + '.webp')))
+      const bytes = fs.readFileSync(path.join(folder, name + '.mp4'))
+      assert.ok(bytes.indexOf('moov') > 0 && bytes.indexOf('moov') < bytes.indexOf('mdat'))
+      assert.ok(bytes.length < (orientation === 'portrait' ? 2700000 : 3800000))
+      total += bytes.length
+    }
+    assert.ok(total < (orientation === 'portrait' ? 14000000 : 18500000))
+  })
+}

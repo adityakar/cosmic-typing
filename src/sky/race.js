@@ -781,6 +781,14 @@ export class Race {
         classes[this.mode].speed
       const assist = bound((this.laps - 0.28 - r.distance / LAP) * 1.65, 0, 1)
       const gap = this.distance - r.distance
+      // Wait for a clear lead on each side of the pass. Side-by-side
+      // pilots can trade positions several times without actually passing.
+      if (this.phase === 'race' && Math.abs(gap) >= 2) {
+        const ahead = gap < 0
+        if (r.wasAhead !== undefined && ahead !== r.wasAhead && this.distance > 105)
+          this.emit('overtake', ahead ? r.key : this.pilot)
+        r.wasAhead = ahead
+      }
       const following = bound(this.cruise + 0.42 * (gap + (i ? 11 : 4)), goal - 8, goal + 9)
       const pace = following * assist + (goal + bound(gap * 0.018, -1, 1)) * (1 - assist)
       const target = (pace + turn * 2.3 + (r.boost ? 8 : 0)) * (r.spin ? 0.18 : 1)
