@@ -219,17 +219,79 @@ test('land is available on final approach, with no stop before touchdown', () =>
   assert.equal(r.events.filter((e) => e.name === 'touchdown').length, 1)
 })
 
-test('auto quality gives up screen passes before losing water, clouds and shadows', async () => {
+test('auto resists a single slow pan, then trims supersampling before losing lighting', async () => {
   const { adjustQuality } = await import('../src/sky/graphics.js')
-  const state = { quality: 1, post: true, good: 0 }
-  adjustQuality(state, 34)
+  const state = { quality: 2, post: true, good: 0, ceiling: 2 }
+  for (const fps of [40, 60, 39]) adjustQuality(state, fps)
+  assert.equal(state.quality, 2)
+  assert.equal(state.post, true)
+  adjustQuality(state, 39)
+  assert.equal(state.quality, 1)
+  assert.equal(state.post, true)
+  for (let i = 0; i < 8; i++) adjustQuality(state, 60)
+  assert.equal(state.quality, 1, 'no promotion back into an unsustainable tier')
+  for (let i = 0; i < 2; i++) adjustQuality(state, 34)
   assert.equal(state.post, false)
   assert.equal(state.quality, 1)
-  adjustQuality(state, 32)
+  for (let i = 0; i < 2; i++) adjustQuality(state, 32)
   assert.equal(state.quality, 0)
   for (let i = 0; i < 4; i++) adjustQuality(state, 60)
   assert.equal(state.quality, 1)
   assert.equal(state.post, false)
+})
+
+test('preflight sizes the Auto buffer from the median and leaves manual limits alone', async () => {
+  const { autoPixels } = await import('../src/sky/graphics.js')
+  assert.equal(autoPixels([12, 11, 93], 4100000), 4100000)
+  assert.equal(autoPixels([36, 32, 27], 4100000), 1900000)
+  assert.equal(autoPixels([10, 12, 14], 1080000), 1080000)
+  const mac = autoPixels([23, 22, 24], 4100000)
+  assert.ok(mac > 2200000 && mac < 2600000)
+  assert.equal(autoPixels([], 4100000), 1900000)
+})
+
+test('Auto verifies a scaled render and safely handles interrupted and small windows', async () => {
+  const { preflightBudget } = await import('../src/sky/graphics.js')
+  const trial = (tested, ...samples) => preflightBudget(tested, async () => samples.shift())
+  assert.equal(await trial(4100000, [11]), null)
+  assert.equal(await trial(1080000, [26, 22, 22]), null)
+  assert.equal(await trial(1080000, [12, 11, 12]), 1080000)
+  assert.equal(await trial(4100000, [22, 23, 22], [26, 19, 20]), null)
+  assert.equal(await trial(4100000, [22, 23, 22], [30, 14, 13]), Math.floor((4100000 * 13) / 22))
+})
+
+test('aborting preflight releases a suspended animation frame immediately', async () => {
+  const { nextPaint } = await import('../src/sky/graphics.js')
+  const controller = new AbortController()
+  let cancelled
+  const raf = { requestAnimationFrame: () => 19, cancelAnimationFrame: (n) => (cancelled = n) }
+  const wait = nextPaint(controller.signal, raf)
+  controller.abort()
+  assert.equal(await wait, false)
+  assert.equal(cancelled, 19)
+})
+
+test('a failed warmup restores culling and nested visibility before launch', async () => {
+  const { warmScene } = await import('../src/sky/graphics.js')
+  const { Scene, Group, Mesh } = await import('three/webgpu')
+  const scene = new Scene(),
+    group = new Group(),
+    mesh = new Mesh()
+  group.visible = false
+  scene.add(group)
+  group.add(mesh)
+  assert.throws(
+    () =>
+      warmScene(scene, () => {
+        assert.equal(group.visible, true)
+        assert.equal(mesh.frustumCulled, false)
+        throw new Error('render failed')
+      }),
+    /render failed/
+  )
+  assert.equal(group.visible, false)
+  assert.equal(mesh.frustumCulled, true)
+  assert.equal(mesh.visible, true)
 })
 
 test('a low plane climbs smoothly into assisted final approach', () => {

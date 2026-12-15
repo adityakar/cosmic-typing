@@ -31,7 +31,7 @@
   width: min(462px, 92vw);
   padding: 0 var(--pad) var(--pad);
 }
-#panel:not(:has(.bay, .awards, .schoolIntro, .championCard, .pauseHeader))::before {
+#panel:not(:has(.bay, .awards, .schoolIntro, .pauseHeader))::before {
   display: block;
   content: '✦   SKY SPRINT   •   FLIGHT CLUB   ✦';
   position: static;
@@ -178,7 +178,7 @@
   margin-top: 0;
 }
 #panel .cupPhoto {
-  height: clamp(114px, 24dvh, 218px);
+  height: clamp(92px, 16dvh, 144px);
   background-image: url('/static/sky/story/cup.webp');
   background-position: center 37%;
 }
@@ -227,6 +227,13 @@
   min-height: 38px;
   background: #08265dde;
   color: white;
+}
+#panel .cupPhoto + .awards #watch {
+  right: auto;
+  left: 6px;
+  top: 6px;
+  font-size: 12px;
+  min-height: 32px;
 }
 #panel .flightSummary {
   position: relative;
@@ -469,7 +476,7 @@
   #panel .report h3 {
     font-size: 17px;
   }
-  #panel:has(.schoolIntro, .pauseHeader, .championCard) {
+  #panel:has(.schoolIntro, .pauseHeader) {
     width: min(91vw, 600px);
     padding: 14px 22px 18px;
   }
@@ -484,8 +491,7 @@
   #panel .schoolIntro .wings {
     display: none;
   }
-  #panel .schoolIntro p,
-  #panel .championCard p {
+  #panel .schoolIntro p {
     margin: 0.3em auto;
   }
   #panel :is(.blue, .gold) {
@@ -583,17 +589,15 @@
   }
 }
 @media (max-height: 490px) and (orientation: landscape) {
-  #panel:has(.schoolIntro, .championCard) {
+  #panel:has(.schoolIntro) {
     width: min(93vw, 740px);
     padding: 0;
   }
-  #panel .schoolIntro,
-  #panel .championCard {
+  #panel .schoolIntro {
     padding: 15px 20px 18px 41%;
     position: relative;
   }
-  #panel .schoolPhoto,
-  #panel .cupPhoto {
+  #panel .schoolPhoto {
     position: absolute;
     inset: 0 auto 0 0;
     height: 100%;
@@ -604,8 +608,7 @@
   #panel .schoolPhoto {
     background-position: 48% center;
   }
-  #panel .schoolPhoto::after,
-  #panel .cupPhoto::after {
+  #panel .schoolPhoto::after {
     display: none;
   }
   #panel .schoolIntro h2 {

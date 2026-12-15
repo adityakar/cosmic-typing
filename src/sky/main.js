@@ -476,22 +476,6 @@ function invite(mode) {
 function promotion(mode) {
   return mode ? '<button id="promote" class="blue">Try ' + classes[mode].name + ' class ↑</button>' : ''
 }
-function ceremony() {
-  const suggestion = flight.mode === prefs.mode ? flight.result.suggest : null
-  cleanup()
-  shortFilm(4, audio, prefs, () => {
-    back()
-    panel.innerHTML =
-      '<div class="championCard"><div class="cupPhoto"></div><h2 id="heading">Midnight champion!</h2><p>Three golds and the cup. Blaze and Thunderbolt are in your hangar!</p><button class="gold" id="homeBtn" autofocus>Home</button><button class="blue" id="replayStory">Replay Story</button>' +
-      promotion(suggestion) +
-      '</div>'
-    $('homeBtn').onclick = () => panel.close()
-    $('replayStory').onclick = replayStory
-    invite(suggestion)
-    panel.showModal()
-    panel.scrollTop = 0
-  })
-}
 $('story').onclick = () => {
   menuSound()
   grandPrix(cup, prefs, beginChapter, replayStory)
@@ -825,8 +809,8 @@ function resetReplay() {
   game.classList.remove('recap')
   $('replayStrip')?.remove()
 }
-function highlights(full) {
-  if (!world?.playback || !flight?.done) return
+function highlights(full, after) {
+  if (!world?.playback || !flight?.done) return after?.()
   cancelAnimationFrame(frame)
   resetReplay()
   showing = full
@@ -839,9 +823,11 @@ function highlights(full) {
   game.append(strip)
   const current = flight
   function end() {
+    if (current !== flight || !strip.isConnected) return
     cancelAnimationFrame(frame)
     resetReplay()
-    if (full && !panel.open && current === flight) {
+    if (after) return after()
+    if (full && !panel.open) {
       panel.showModal()
       panel.scrollTop = 0
     }
@@ -953,6 +939,19 @@ function reportCard(bee) {
 
 function finish() {
   audio.stop()
+  const current = flight
+  const winner = story && !flight.school && id === 3 && flight.place === 1
+  if (winner) {
+    // The result is already saved. Keep the race and its tape alive until
+    // the player leaves the final card, including when the film is skipped.
+    shortFilm(4, audio, prefs, () => {
+      if (flight !== current) return
+      resumeScore()
+      if (!document.hidden) audio.say('finish')
+      highlights(true, showStats)
+    })
+    return
+  }
   audio.play('win')
   resumeScore()
   if (flight.school) {
@@ -970,31 +969,6 @@ function finish() {
     panel.showModal()
     return
   }
-  const { score, newPaint, isBest } = flight.result
-  const personal = best[id].byLaps[flight.laps]
-  const final = story && id === 3
-  const winner = final && flight.place === 1
-  const retryGold = story && !final && cup[id] !== 1
-  const nextChapter = chapter(cup)
-  let nextLabel = id >= 2 ? icon('home') + ' Home' : 'Next flight →'
-  if (story) {
-    nextLabel = 'Next chapter →'
-    if (winner) nextLabel = 'Watch the ceremony'
-    else if (final) nextLabel = 'Rematch'
-    else if (nextChapter === 3) nextLabel = 'Challenge Blaze →'
-    else if (cup.length >= 3) nextLabel = 'Go for gold · ' + routes[nextChapter].name
-  }
-  const medal = winner
-    ? 'Midnight champion!'
-    : final
-      ? 'So close! Race Blaze again'
-      : retryGold
-        ? 'Aim for gold'
-        : flight.place === 1
-          ? 'Gold medal'
-          : 'Best · Gold medal'
-  const showAgain = !((final && !winner) || (story && !final && nextChapter === id))
-  const current = flight
   let last = performance.now()
   function celebrate(now) {
     if (flight !== current || panel.open) return
@@ -1003,18 +977,46 @@ function finish() {
     frame = requestAnimationFrame(celebrate)
   }
   if (prefs.motion) frame = requestAnimationFrame(celebrate)
-  setTimeout(
-    () => {
-      if (flight !== current) return
-      const title = flight.practice
-        ? 'Practice complete!'
-        : ['', 'First place!', 'Second place!', 'Third place!', 'Fourth place!'][flight.place]
-      panel.innerHTML = `
+  setTimeout(showStats, prefs.motion ? 650 : 300)
+
+  function showStats() {
+    if (flight !== current) return
+    const { score, newPaint, isBest } = flight.result
+    const personal = best[id].byLaps[flight.laps]
+    const final = story && id === 3
+    const retryGold = story && !final && cup[id] !== 1
+    const nextChapter = chapter(cup)
+    let nextLabel = id >= 2 ? icon('home') + ' Home' : 'Next flight →'
+    if (story) {
+      nextLabel = 'Next chapter →'
+      if (winner) nextLabel = icon('home') + ' Home'
+      else if (final) nextLabel = 'Rematch'
+      else if (nextChapter === 3) nextLabel = 'Challenge Blaze →'
+      else if (cup.length >= 3) nextLabel = 'Go for gold · ' + routes[nextChapter].name
+    }
+    const medal = winner
+      ? 'Midnight champion!'
+      : final
+        ? 'So close! Race Blaze again'
+        : retryGold
+          ? 'Aim for gold'
+          : flight.place === 1
+            ? 'Gold medal'
+            : 'Best · Gold medal'
+    const showAgain = !story || (!final && nextChapter !== id)
+    const title = flight.practice
+      ? 'Practice complete!'
+      : ['', 'First place!', 'Second place!', 'Third place!', 'Fourth place!'][flight.place]
+    panel.innerHTML = `
       <section class="flightSummary">
-      <div class="finishPhoto" style="--course-art:url('/static/sky/${routes[id].art}-card.webp')">
+      ${
+        winner
+          ? '<div class="cupPhoto"></div>'
+          : `<div class="finishPhoto" style="--course-art:url('/static/sky/${routes[id].art}-card.webp')">
       <img alt="" src="/static/sky/${flight.pilot}-front${flight.pilot === 'fox' && paint ? paint : ''}.webp">
-      <span>${routes[id].name}</span></div>
-      <div class="awards">${stars(score.stars)}${world?.playback ? '<button id="watch">▶ Replay</button>' : ''}</div>
+      <span>${routes[id].name}</span></div>`
+      }
+      <div class="awards">${stars(score.stars)}${world?.playback ? `<button id="watch">▶ ${winner ? 'Race replay' : 'Replay'}</button>` : ''}</div>
       ${story ? '<div class="prize">' + medal + '</div>' : ''}
       <h2 id="heading">${title}</h2>
       ${winner ? '<p>Blaze, Thunderbolt, Solar Gold and Champion class unlocked!</p>' : ''}
@@ -1027,43 +1029,42 @@ function finish() {
       ${newPaint && id > 0 ? '<p>' + pilots[id === 1 ? 'pip' : 'luna'].name + ' joined your hangar!</p>' : ''}
       ${newPaint ? `<button id="wear" aria-pressed="false">Unlocked! Fly in ${paints[id + 1].name}</button>` : ''}
       ${flight.result.unlockedTrail ? '<p class="newTrail">New trail · ' + flight.result.unlockedTrail.name + ' in the hangar</p>' : ''}
-      <button class="gold" id="next" autofocus>${nextLabel}</button>
+      <button class="gold" id="${winner ? 'homeBtn' : 'next'}" autofocus>${nextLabel}</button>
       ${!story || winner ? promotion(flight.result.suggest) : ''}
       ${showAgain ? '<button class="blue" id="again">' + (retryGold ? 'Retry for gold' : 'Fly again') + '</button>' : ''}
-      ${id >= 2 && !story ? '' : '<button class="blue homeKey" id="homeBtn">' + icon('home') + ' Home</button>'}</section>`
-      if (!story || winner) invite(flight.result.suggest)
-      if (newPaint)
-        $('wear').onclick = () => {
-          pilot = 'fox'
-          paint = id + 1
-          $('wear').textContent = paints[paint].name + ' equipped!'
-          $('wear').setAttribute('aria-pressed', 'true')
-          audio.note(4)
-          save()
-        }
-      if ($('watch')) $('watch').onclick = () => highlights(true)
-      if (!document.hidden) audio.say(final && !winner ? 'retry' : 'finish')
+      ${winner ? '<button class="blue" id="replayStory">Replay Story</button>' : id >= 2 && !story ? '' : '<button class="blue homeKey" id="homeBtn">' + icon('home') + ' Home</button>'}</section>`
+    if (!story || winner) invite(flight.result.suggest)
+    if (newPaint)
+      $('wear').onclick = () => {
+        pilot = 'fox'
+        paint = id + 1
+        $('wear').textContent = paints[paint].name + ' equipped!'
+        $('wear').setAttribute('aria-pressed', 'true')
+        audio.note(4)
+        save()
+      }
+    if ($('watch')) $('watch').onclick = () => highlights(true)
+    if (!winner && !document.hidden) audio.say(final ? 'retry' : 'finish')
+    if (winner) $('replayStory').onclick = replayStory
+    else
       $('next').onclick = story
-        ? winner
-          ? ceremony
-          : final
-            ? () => launch()
-            : () => (nextChapter === id ? launch() : beginChapter(nextChapter))
+        ? final
+          ? () => launch()
+          : () => (nextChapter === id ? launch() : beginChapter(nextChapter))
         : id >= 2
           ? back
           : () => {
               id++
               launch()
             }
-      if ($('again')) $('again').onclick = launch
-      if ($('homeBtn')) $('homeBtn').onclick = back
-      panel.showModal()
-      panel.scrollTop = 0
-      if (world?.playback && window.innerWidth > 1100 && window.innerHeight > 760) highlights(false)
-      if (prefs.motion) [0, 2, 4].forEach((n, i) => audio.note(n, i * 0.16))
-    },
-    prefs.motion ? 650 : 300
-  )
+    if ($('again')) $('again').onclick = launch
+    if ($('homeBtn')) $('homeBtn').onclick = back
+    panel.showModal()
+    panel.scrollTop = 0
+    if (!winner && world?.playback && window.innerWidth > 1100 && window.innerHeight > 760)
+      highlights(false)
+    if (prefs.motion) [0, 2, 4].forEach((n, i) => audio.note(n, i * 0.16))
+  }
 }
 
 $('sound').addEventListener('click', () => {
@@ -1085,7 +1086,7 @@ $('options').onclick = () => (flight ? pause() : settings())
 $('play').onclick = play
 $('hangar').onclick = hangar
 function resumeScore() {
-  if (flight?.done && !document.hidden) audio.reprise(music[flight.id])
+  if (flight?.done && !document.hidden && !$('movie')) audio.reprise(music[flight.id])
 }
 window.addEventListener('focus', resumeScore)
 function loseFocus() {

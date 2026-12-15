@@ -21,6 +21,17 @@ async (page) => {
     await t.waitForTimeout(240)
     await t.screenshot({ path: '.playwright-cli/prix-' + tag + '.jpg' })
   }
+  // On a cold GPU the briefing may finish itself as soon as the course is ready.
+  const startFlight = () =>
+    t.waitForFunction(
+      () => {
+        const button = document.querySelector('#startNow')
+        if (button && !button.hidden) button.click()
+        return !document.querySelector('#loading') && !!window.r && !window.r.done
+      },
+      null,
+      { timeout: 24000 }
+    )
   const state = () => t.evaluate(() => JSON.parse(localStorage.getItem('sky-sprint-v1')))
   try {
     await t.goto(origin)
@@ -65,7 +76,7 @@ async (page) => {
       await t.waitForSelector('#skipFilm')
       await t.waitForTimeout(420)
       await t.click('#skipFilm')
-      await t.click('#startNow', { timeout: 22000 })
+      await startFlight()
       await t.waitForSelector('#target')
       await t.waitForFunction((c) => window.r?.id === c && r.phase === 'launch', c)
       await t.keyboard.type('launch')
@@ -90,7 +101,23 @@ async (page) => {
           await t.keyboard.type(action, { delay: 22 })
         } else await t.waitForTimeout(50)
       }
-      await t.waitForSelector('#next', { timeout: 6000 })
+      if (c === 3) {
+        await t.waitForSelector('#movie', { timeout: 6000 })
+        check(!(await t.locator('#panel[open],#replayStrip').count()), 'results before ceremony')
+        check((await state()).cup[3] === 1, 'win not saved before ceremony')
+        await snap('ceremony')
+        await t.click('#skipFilm')
+        await t.waitForSelector('#replayStrip button', { timeout: 3000 })
+        check(
+          !(await t.locator('#movie,#panel[open]').count()),
+          'replay should have the screen to itself'
+        )
+        await snap('highlights')
+        await t.waitForSelector('#replayStory', { timeout: 20000 })
+        check(!(await t.locator('#replayStrip').count()), 'second automatic replay')
+        check(await t.locator('.finalScore').isVisible(), 'missing final stats')
+        check(await t.locator('#homeBtn').isVisible(), 'missing Home button')
+      } else await t.waitForSelector('#next', { timeout: 6000 })
       check((await state()).cup.length === c + 1, 'chapter failed to save')
       await snap('race' + c)
       if (c === 3) {
@@ -114,14 +141,9 @@ async (page) => {
     const saved = await state()
     check(saved.cup[3] === 1, 'expected first after fast race ' + saved.cup)
     check(seen.includes('full speed'), 'missed moves')
-    await t.click('#next')
-    await t.waitForSelector('#movie')
-    await snap('ceremony')
-    await t.click('#skipFilm')
-    await t.waitForSelector('#replayStory')
     await snap('champion')
     check(await t.locator('#promote').isVisible(), 'missing class invitation')
-    check(!(await t.locator('text=Watch ceremony').count()), 'unwanted replay ceremony link')
+    check(!(await t.getByRole('button', { name: /ceremony/i }).count()), 'unwanted replay ceremony link')
     await t.click('#replayStory')
     await t.waitForSelector('#skipFilm')
     check(
@@ -129,7 +151,7 @@ async (page) => {
       'new run should preserve trophy'
     )
     await t.click('#skipFilm')
-    await t.click('#startNow')
+    await startFlight()
     await t.waitForSelector('#target')
     await t.keyboard.press('Escape')
     await t.click('#homeBtn')

@@ -66,6 +66,7 @@ export function fireworks(scene, style, camera) {
   const part = new T.Object3D(),
     tint = new T.Color(),
     scratch = {}
+  sparks.setColorAt(0, tint)
   sparks.frustumCulled = false
   sparks.visible = false
   scene.add(sparks)

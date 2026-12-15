@@ -28,6 +28,9 @@
 - [x] 17. Add selectable cosmetic rewards and optional class invitations.
 - [x] 18. Blend the end of each chapter film into course-specific loading art. Keep Skip immediate and respect reduced motion.
 - [x] 19. Separate the box contact sound from the item award. Verify real audio starts on Sunset Canyon and Aurora Peaks.
+- [x] 20. Measure the opening orbit, waterfall and neon tunnel in Chrome. Prepare first-use graphics work behind the briefing and keep the automatic setting stable.
+- [x] 21. Reduce droplet size, vary the delay before each slides and check that lingering beads leave a clear view of the player.
+- [x] 22. A Story victory goes straight into the awards film, then race highlights and one results card. Keep skips independent and the trophy safe.
 
 ## Idea log
 
@@ -61,3 +64,25 @@
 - Rendering references include [Codrops’ Rain & Water Effect Experiments](https://tympanus.net/codrops/2015/11/04/rain-water-effect-experiments/) and [Three.js shared viewport texture](https://threejs.org/docs/pages/ViewportSharedTextureNode.html).
 
 Final gate on the combined build passed 117 node checks, Cloudflare Pages and static builds. Both local previews reached play without startup movie downloads. WebKit on the Mac completed the three desktop crossings with p95 frames of 11 ms. A separate Chrome check forced the Performance tier on a portrait viewport and measured 55.3 fps on the first pass and 60.4 fps on each repeat. The test places the racer immediately upstream of the curtain. These samples do not measure an entire lap or predict a specific phone's frame rate.
+
+## First-lap and finale verification
+
+The Chrome trace showed two separate costs. On both tracks the opening exposed 19–20 graphics pipelines after the initial view. On Midnight, Auto first increased the buffer to 4.1 megapixels, then switched out of screen-space lighting in the tunnel. The switch requested 24 pipelines in a single frame. The next measured interval lasted 555.9 ms.
+
+The desktop WebGPU warmup now renders the course behind the briefing, restores the scene, and prepares the direct fallback when needed. Separate browser frames are important. Three.js runs the scene pass and the mirror once per frame, so timing a loop of consecutive renders measured only the final compositing work. Auto tries the higher resolution and checks the scaled result before takeoff. Two slow windows trigger a step down. A failed high setting stays off for that race. Manual quality stays under player control. Phone and WebGL2 startup skip the extra desktop passes.
+
+Chrome on the MacBook Air M5, Auto, 1440 × 880 CSS pixels at 2× device scale. The scripted route flies from launch to 460 metres and repeats that section. The harness measures frame intervals around the game loop. The figures below are the slowest frames in the indicated sections of the final run.
+
+| Section | Breezy Isles | Midnight Circuit |
+| --- | ---: | ---: |
+| Opening countdown | 18.8 ms | 19.7 ms |
+| Takeoff | 18.7 ms | 18.7 ms |
+| First turn | 18.7 ms | 18.7 ms |
+| 190–340 m, including the Midnight tunnel | 18.9 ms | 18.9 ms |
+| Waterfall approach and crossing | 18.8 ms | 18.8 ms |
+
+Both courses retained SSGI and SSR, with no new pipelines after the briefing. One intermediate run had an 84.6 ms outlier at the second Midnight waterfall without a pipeline change. Three later passes including the final run did not reproduce that cluster. A cold warmup can take several seconds. With cached graphics pipelines, Start now reached the first frame in roughly a second. These are controlled samples and do not guarantee a minimum frame rate.
+
+The full 4.05 s spray test measured 59.9–60.1 fps over three crossings per viewport on this Mac. Chrome used WebGPU at 1360 × 800 and WebGL2 with touch emulation at 390 × 844 and 873 × 393. The first portrait crossing had one 38 ms maximum. Physical phone testing of this revision remains open.
+
+The four-chapter test earned four wins with real typing events and an accelerated clock between prompts. It checked the saved cup during the film, skipped the ceremony, let highlights finish, and reopened a manual race replay with continuous music. A separate portrait WebGL2 run let the ceremony finish naturally, then skipped the highlights. Reduced motion reached the card directly after the film. A loss offered a rematch.

@@ -63,7 +63,15 @@ async (p) => {
       }
       await t.waitForSelector('#welcome', { state: 'detached' })
       await t.click('#play')
-      await t.click('#startNow', { timeout: 24000 })
+      await t.waitForFunction(
+        () => {
+          const button = document.querySelector('#startNow')
+          if (button && !button.hidden) button.click()
+          return !document.querySelector('#loading') && !!window.r
+        },
+        null,
+        { timeout: 24000 }
+      )
       await t.waitForSelector('#target')
       await t.keyboard.type('launch')
       await t.waitForFunction(() => window.r)
@@ -89,7 +97,7 @@ async (p) => {
             const now = performance.now()
             samples.push(now - last)
             last = now
-          } while (last - start < 1530)
+          } while (last - start < 4050)
           const fps = (samples.length * 1000) / (last - start)
           samples.sort((a, b) => a - b)
           results.push([
@@ -105,7 +113,8 @@ async (p) => {
       for (const [wait, label] of [
         [240, 'first'],
         [475, 'next'],
-        [510, 'last']
+        [510, 'last'],
+        [1100, 'lingering']
       ]) {
         await t.waitForTimeout(wait)
         await t.screenshot({

@@ -8,7 +8,7 @@ Choose a course with the arrow keys, choose a class, and press Enter to fly. Cho
 
 Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight Circuit opens for one night. Win all three qualifying races to reach Blaze. Finishing in any place opens the next qualifier. Choose **Go for gold** to retry a missing win. Come back with **Continue** or tap a completed chapter to fly it again. Story uses your lap and class settings, with Rookie for Practice. Quick Race offers all four courses independently and keeps your hangar selection.
 
-On Midnight Circuit type a space between words. Use Enter or tap your item to activate it at any time. Space types the gap, with a short grace period for double taps. The move itself works even with an item in the slot. Try `full speed` for a boost, `hold tight` for a shield and `barrel roll` to dodge. The final lap mixes in radio spelling. Win the Story final to unlock Blaze, Thunderbolt, Solar Gold paint for Kit and the Champion class. Champion uses the toughest spelling pack. A rematch keeps your medals. Replay Story starts a new run while keeping the trophy and permanent unlocks.
+On Midnight Circuit type a space between words. Use Enter or tap your item to activate it at any time. Space types the gap, with a short grace period for double taps. The move itself works even with an item in the slot. Try `full speed` for a boost, `hold tight` for a shield and `barrel roll` to dodge. The final lap mixes in radio spelling. Win the Story final to unlock Blaze, Thunderbolt, Solar Gold paint for Kit and the Champion class. Champion uses the toughest spelling pack. After a win the ceremony leads straight into your race highlights, then the results card. Choose **Results** to skip the highlights. With motion or cinematic replays disabled the card follows the ceremony directly. A rematch keeps your medals. Replay Story starts a new run while keeping the trophy and permanent unlocks.
 
 Choose **Skip** or press Escape at any point. Each scene loads one movie, with a separate portrait cut for phones held upright. Turning the screen keeps the current shot playing and selects the new framing on the next cut. If the browser blocks autoplay, tap **Play video**. Reduced motion, data saving and unavailable video use illustrated captions. Music, effects, dialogue and spelling prompts are local files.
 
@@ -85,6 +85,7 @@ playwright-cli -s=sky-test run-code --filename=tests/film-recovery.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/story-cuts.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/pickups.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/waterfall.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/first-lap.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/club.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/club-rewards.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/midnight.playwright.js

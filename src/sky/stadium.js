@@ -27,6 +27,7 @@ export function stadium(scene, path, race) {
           obj.setMatrixAt(i, m)
           obj.setColorAt(i, ink.set(tints[i]))
         })
+        obj.computeBoundingSphere()
         scene.add(obj)
         return obj
       }
@@ -119,7 +120,8 @@ export function stadium(scene, path, race) {
   screen.height = 160
   const ctx = screen.getContext('2d')
   const map = new T.CanvasTexture(screen)
-  map.anisotropy = 4
+  map.generateMipmaps = false
+  map.minFilter = T.LinearFilter
   map.colorSpace = T.SRGBColorSpace
   const board = new T.MeshBasicMaterial({ map })
   for (const d of [79, 364, 648, 838]) {
@@ -155,6 +157,7 @@ export function stadium(scene, path, race) {
     new T.MeshBasicMaterial({ color: new T.Color(2.5, 2.5, 2.5) }),
     288
   )
+  sparks.setColorAt(0, ink)
   sparks.frustumCulled = false
   scene.add(sparks)
   const centers = Array.from({ length: 4 }, () => new T.Vector3())

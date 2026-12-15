@@ -5,7 +5,7 @@ import { pickup } from './collectible.js'
 import { LAP } from './race.js'
 import * as T from 'three/webgpu'
 import { gust, balloon, particles, trail, slipstream } from './effects.js'
-import { aircraft, model, environment, viewport } from './graphics.js'
+import { aircraft, model, environment, viewport, warmScene, nextPaint } from './graphics.js'
 import { powerEffects } from './power-effects.js'
 import { atmosphere, prepareClouds } from './atmosphere.js'
 import { coursePath, buildCourse, routeMap } from './track.js'
@@ -34,25 +34,17 @@ export async function createWorld(
     progress?.((++ready / total) * 0.86)
     return asset
   }
-  const [, nightCourse, player, land, scenery, ...others] = await Promise.all([
+  const [, nightCourse, lunar, player, land, scenery, ...others] = await Promise.all([
     prepareClouds(),
     race.id === 3 ? import('./stadium.js') : null,
+    race.id >= 2 ? new T.TextureLoader().loadAsync('/static/sky/moon.webp').catch(() => null) : null,
     track(aircraft(pilot, paint)),
     track(model(art === 'midnight' ? 'peak' : art)),
     Promise.all(idForLand(art).map((name) => track(model(name)))),
     ...race.rivals.map((r) => track(aircraft(r.key)))
   ])
   if (signal.aborted) return
-  if (!document.hidden)
-    await new Promise((resolve) => {
-      const timeout = setTimeout(resolve, 100)
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          clearTimeout(timeout)
-          resolve()
-        })
-      )
-    })
+  if (await nextPaint(signal)) await nextPaint(signal)
   if (signal.aborted) return
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(58, 1, 0.15, 1020)
@@ -79,7 +71,7 @@ export async function createWorld(
   }
   const path = coursePath(id)
   const sunOffset = new T.Vector3(-0.72, dusk ? 0.21 : 0.54, -0.65).normalize().multiplyScalar(128)
-  const sky = atmosphere(scene, id, path, camera, sunOffset)
+  const sky = atmosphere(scene, id, path, camera, sunOffset, lunar)
   const arena = nightCourse?.stadium(scene, path, race)
   const course = buildCourse(scene, path, id, land, scenery, sky.volume, race)
   const frame = await viewport(root, scene, camera, quality, onLost)
@@ -89,7 +81,9 @@ export async function createWorld(
     return
   }
   const { renderer } = frame
-  const advanced = quality === 'ultra' || (quality === 'auto' && !matchMedia('(pointer:coarse)').matches)
+  const desktop = !matchMedia('(pointer:coarse)').matches
+  const advanced = quality === 'ultra' || (quality === 'auto' && desktop)
+  const preflight = renderer.backend.isWebGPUBackend && desktop && quality !== 'low'
   let post
   if (renderer.backend.isWebGPUBackend && advanced) {
     try {
@@ -141,7 +135,6 @@ export async function createWorld(
   const celebrate = fireworks(scene, style, camera)
   const lens = motion && (id === 0 || id === 3) ? lensSpray(scene, camera) : null
   let crossing = -10
-  let warmingLens = true
   const rescue = balloon()
   scene.add(rescue)
   others.forEach((r) => {
@@ -207,7 +200,7 @@ export async function createWorld(
     object.rotation.set(pitch + Math.asin(v.y), yaw, angle, 'YXZ')
     object.rotateY(Math.PI / 2)
   }
-  function draw(dt) {
+  function draw(dt, warm = false) {
     if (signal.aborted) return
     frame.measure(dt)
     sun.castShadow = frame.quality > 0
@@ -376,7 +369,7 @@ export async function createWorld(
       motion && race.phase === 'race' ? time - Math.max(discharge, passing) : 4,
       time - discharge < 1.45
     )
-    lens?.(time - crossing, frame.quality, warmingLens)
+    lens?.(time - crossing, frame.quality, warm)
     if (motion && rolling) celebrate(race.rollout, path, race.approachTime)
     if (motion && !takeoff)
       trails.forEach((update) => update(plane, simDt, speed, race.streak >= 3 || boost, time))
@@ -406,7 +399,13 @@ export async function createWorld(
         }))
       if (race.done) tape.finish()
     }
-    renderFrame()
+    if (warm && preflight) {
+      warmScene(scene, () => {
+        renderFrame()
+        // Direct uses a different target format when Auto drops post.
+        if (post && quality === 'auto') renderer.render(scene, camera)
+      })
+    } else renderFrame()
   }
   function playback(seconds, shift = 0) {
     const shot = tape?.play(seconds)
@@ -479,6 +478,7 @@ export async function createWorld(
       } catch (error) {
         post.dispose()
         post = null
+        frame.state.post = false
         console.warn('Switching to direct lighting', error)
       }
     }
@@ -493,10 +493,21 @@ export async function createWorld(
     frame.dispose()
   }
   try {
-    draw(0)
-    if (lens && quality === 'auto') await lens.prepareFallback(renderer)
-    warmingLens = false
+    if (preflight) {
+      progress?.(0.9)
+      await frame.prepare((warm) => draw(0, warm), signal)
+      progress?.(0.96)
+    } else draw(0, true)
+    if (!signal.aborted && lens && quality === 'auto') await lens.prepareFallback(renderer)
     lens?.(-1)
+    if (preflight && (await nextPaint(signal))) {
+      draw(0)
+      await renderer.backend.device.queue.onSubmittedWorkDone()
+    }
+    if (signal.aborted) {
+      dispose()
+      return
+    }
     frame.onResize(renderFrame)
     return { draw, react, dispose, projection, playback: tape ? playback : null }
   } catch (error) {

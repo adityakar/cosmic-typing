@@ -69,7 +69,7 @@ const fieldSample = (volume, clock) => (p) =>
   texture3D(volume, p.mul(0.0039).add(vec3(clock.mul(0.0009), 0, 0))).level(0).r
 const ramp = (from, to, t) => mix(from, to, t.clamp())
 
-export function atmosphere(scene, id, path, camera, sunOffset) {
+export function atmosphere(scene, id, path, camera, sunOffset, lunar) {
   const data = densityTexture()
   const clock = uniform(0),
     quality = uniform(1)
@@ -85,7 +85,6 @@ export function atmosphere(scene, id, path, camera, sunOffset) {
     )
   }
 
-  const lunar = id >= 2 ? new T.TextureLoader().load('/static/sky/moon.webp') : null
   if (lunar) lunar.colorSpace = T.SRGBColorSpace
   const moon = vec3(-1, 0.224, id === 3 ? -0.24 : 0.22).normalize()
   const radiusMoon = id === 3 ? 0.188 : 0.127

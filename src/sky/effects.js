@@ -147,6 +147,7 @@ export function particles(scene) {
   scene.add(burst)
   const body = new T.Object3D()
   const color = new T.Color()
+  burst.setColorAt(0, color)
   const sparks = Array.from({ length: count }, () => ({
     angle: Math.random() * tau,
     speed: 1 + Math.random() * 5,

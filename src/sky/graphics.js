@@ -76,18 +76,87 @@ export function environment(renderer, scene, position, quality) {
   return target
 }
 
-// Auto can turn off the full screen passes for the rest of this race without
-// sacrificing shadows or the planar mirror. Raise detail only after 4 good windows.
+// Render once behind the briefing with the real camera, shadow, mirror and
+// post targets. The start-line frustum misses much of the opening orbit.
+// This must not advance race state, effects, the replay tape or quality samples.
+export function warmScene(scene, render) {
+  const hidden = [],
+    culled = []
+  scene.traverse((obj) => {
+    if (!obj.visible) {
+      hidden.push(obj)
+      obj.visible = true
+    }
+    if (obj.geometry && obj.frustumCulled) {
+      culled.push(obj)
+      obj.frustumCulled = false
+    }
+  })
+  try {
+    render()
+  } finally {
+    for (const obj of hidden) obj.visible = false
+    for (const obj of culled) obj.frustumCulled = true
+  }
+}
+
+// Don't let one busy camera turn change pipelines. If supersampling fails,
+// keep the screen-space lighting and don't repeat that resize this race.
 export function adjustQuality(state, fps) {
   state.good = fps > 57 ? state.good + 1 : 0
-  if (fps < 42) {
-    if (state.post) state.post = false
-    else state.quality = Math.max(0, state.quality - 1)
+  state.slow = fps < (state.quality === 2 ? 51 : 42) ? (state.slow ?? 0) + 1 : 0
+  if (state.slow >= 2) {
+    state.slow = 0
+    if (state.quality === 2) state.quality = state.ceiling = 1
+    else if (state.post) state.post = false
+    else state.quality = 0
   }
-  if (state.good >= 4 && state.quality < 2) {
+  if (state.good >= 4 && state.quality < state.ceiling) {
     state.quality++
     state.good = 0
   }
+}
+
+// Browsers suspend animation frames in a background tab. Never keep a
+// cancelled world alive waiting for the player to come back.
+export function nextPaint(signal, host = window) {
+  if (signal.aborted || host.document?.hidden) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const raf = host.requestAnimationFrame(() => finish(true))
+    const timer = setTimeout(cancel, 250)
+    function cancel() {
+      finish(false)
+    }
+    function finish(painted) {
+      host.cancelAnimationFrame(raf)
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+      resolve(painted)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+}
+
+const standardPixels = 1900000
+const maxPixels = 4100000
+// Use the median to ignore one compilation spike. Leave room in a 60 Hz
+// frame for the browser, controls, and the busier sections of the course.
+export function autoPixels(samples, tested) {
+  if (samples.length !== 3) return Math.min(standardPixels, tested)
+  const median = [...samples].sort((a, b) => a - b)[1]
+  return Math.min(tested, Math.max(standardPixels, Math.floor((tested * 13) / median)))
+}
+
+// Null selects the standard tier. Verify an intermediate buffer once:
+// CPU work and shadow costs do not fall in proportion to the pixel count.
+export async function preflightBudget(tested, sample) {
+  let times = await sample()
+  const target = autoPixels(times, tested)
+  if (target < tested) {
+    if (target <= standardPixels) return null
+    times = await sample(target)
+  }
+  return times.length === 3 && times.filter((ms) => ms <= 16).length >= 2 ? target : null
 }
 
 export async function viewport(root, scene, camera, setting, onLost) {
@@ -109,14 +178,22 @@ export async function viewport(root, scene, camera, setting, onLost) {
   let sampleTime = 0,
     frames = 0,
     repaint
-  const state = { quality, post: false, good: 0 }
+  const state = { quality, post: false, good: 0, slow: 0, ceiling: 2 }
+  let previousSize,
+    pixelLimit = maxPixels
   const resize = () => {
     const w = root.clientWidth,
       h = root.clientHeight
     if (!w || !h) return
+    const size = [w, h, devicePixelRatio, quality, pixelLimit].join('/')
+    if (previousSize === size) return
+    previousSize = size
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    const ratio = Math.min(devicePixelRatio, Math.sqrt([850000, 1900000, 4100000][quality] / (w * h)))
+    const ratio = Math.min(
+      devicePixelRatio,
+      Math.sqrt([850000, standardPixels, pixelLimit][quality] / (w * h))
+    )
     renderer.setDrawingBufferSize(w, h, ratio)
     renderer.shadowMap.enabled = quality > 0
     renderer.shadowMap.type = T.PCFShadowMap
@@ -146,6 +223,43 @@ export async function viewport(root, scene, camera, setting, onLost) {
     },
     get quality() {
       return quality
+    },
+    // A Three.js PassNode and the water mirror update once per browser
+    // frame. Rendering repeatedly in one tick would only time the final quad.
+    async prepare(render, signal) {
+      const queue = renderer.backend.device.queue
+      const trial = auto && state.post
+      if (trial) {
+        state.quality = quality = 2
+        resize()
+      }
+      const tested = canvas.width * canvas.height
+      render(true)
+      await queue.onSubmittedWorkDone()
+      if (!trial || signal.aborted) return
+      const target = await preflightBudget(tested, async (limit) => {
+        if (limit) {
+          pixelLimit = limit
+          resize()
+        }
+        const samples = []
+        for (let i = 0; i < 3; i++) {
+          if (!(await nextPaint(signal))) break
+          const start = performance.now()
+          render(false)
+          await queue.onSubmittedWorkDone()
+          samples.push(performance.now() - start)
+        }
+        return samples
+      })
+      if (signal.aborted) return
+      if (!target) {
+        state.ceiling = state.quality = quality = 1
+        resize()
+      } else {
+        // A later fullscreen request should not jump to an untested resolution.
+        pixelLimit = Math.max(standardPixels, target)
+      }
     },
     measure,
     dispose() {

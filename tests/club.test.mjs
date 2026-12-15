@@ -225,13 +225,23 @@ test('water beads spring outwards then slide away without covering the centre', 
   const { dropAt, dropField } = await import('../src/sky/spray.js')
   for (const d of dropField) {
     assert.equal(dropAt(d, -1), null)
-    assert.equal(dropAt(d, 2), null)
+    assert.equal(dropAt(d, 5), null)
+    assert.ok(d.size <= 0.05)
     const p = dropAt(d, 0.3)
     if (p) {
       assert.ok(Math.hypot(p.x, p.y) > 0.13)
       assert.ok(p.size > 0 && p.opacity <= 1)
     }
   }
+  // The heaviest beads shouldn't all fall down one side of the lens.
+  for (const side of [-1, 1]) {
+    assert.ok(dropField.filter((d) => d.x * side > 0 && d.size > 0.027).length >= 5)
+  }
+  const lingering = dropField
+    .map((d) => dropAt(d, 2.25))
+    .filter((p) => p && Math.abs(p.y) < 0.5 && p.opacity > 0.24)
+  assert.ok(lingering.length >= 12 && lingering.length < dropField.length * 0.75)
+  assert.ok(lingering.some((p) => p.size < 0.015))
   assert.ok(dropField.length <= 96)
 })
 

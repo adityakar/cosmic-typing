@@ -16,32 +16,40 @@ import {
 // All distances are expressed in fractions of the short edge of the lens.
 export const dropField = Array.from({ length: 84 }, (_, i) => {
   const angle = (i + 0.21) * 2.399963
-  const seed = ((i * 67) % 83) / 83
+  const seed = ((i * 19) % 83) / 83
+  const pin = ((i * 37 + 17) % 89) / 89
   return {
     start: (i % 13) * 0.013,
     x: Math.cos(angle),
     y: Math.sin(angle),
-    size: 0.012 + 0.097 * seed ** 4,
+    size: 0.007 + 0.043 * seed ** 3.5,
     distance: 0.215 + (0.5 + 0.5 * Math.cos(i * 23.9)) * 0.26,
-    drift: (((i * 19) % 61) / 61 - 0.5) * 0.13,
-    lifetime: 0.84 + seed * 0.73,
+    drift: (((i * 19) % 61) / 61 - 0.5) * 0.027,
+    hold: 0.18 + (1 - seed ** 2) * (0.65 + 1.8 * pin),
+    lifetime: 1.5 + pin * 1.38 + 1.06 * (1 - seed),
     seed
   }
 })
+
+const lastDrop = Math.max(...dropField.map((d) => d.start + d.lifetime))
 
 export function dropAt(d, age, out = {}) {
   const t = age - d.start
   if (t < 0 || t >= d.lifetime) return null
   const f = t / d.lifetime
   const splash = 1 - Math.exp(-t * 16)
-  const slide = Math.max(0, t - 0.21)
-  const radius = d.distance * (0.62 + 0.38 * splash) + 0.038 * t
-  out.x = d.x * radius + d.drift * slide
-  out.y = d.y * radius + slide * slide * (0.22 + 0.2 * d.seed)
-  if (Math.hypot(out.x, out.y) < 0.16) return null
-  out.opacity = Math.min(1, 12 * t, 3.6 * (1 - f), Math.max(0, (Math.hypot(out.x, out.y) - 0.16) * 19))
-  out.size = d.size * (0.45 + 0.55 * splash) * (1 - 0.22 * f * f)
-  out.stretch = 1 + 0.28 * Math.cos(t * 26) * Math.exp(-t * 7) + 0.64 * slide
+  // Small beads cling. The heavier ones break surface tension sooner,
+  // gather speed and stretch, shedding tiny beads along their actual path.
+  const slide = Math.max(0, t - d.hold)
+  const runoff = slide * slide * (0.025 + 0.29 * d.seed ** 3)
+  const radius = d.distance * (0.64 + 0.36 * splash)
+  out.x = d.x * radius + d.drift * slide + 0.0025 * Math.sin(32 * runoff + d.seed * 23)
+  out.y = d.y * radius + 0.007 * t + runoff
+  const center = Math.hypot(out.x, out.y)
+  if (center < 0.16) return null
+  out.opacity = Math.min(1, 12 * t, 3.2 * (1 - f), (center - 0.16) * 19)
+  out.size = d.size * (0.45 + 0.55 * splash) * (1 - 0.34 * f * f)
+  out.stretch = 1 + 0.24 * Math.cos(t * 26) * Math.exp(-t * 7) + Math.min(0.85, runoff * 2.8)
   return out
 }
 
@@ -67,9 +75,17 @@ export function lensSpray(scene, camera) {
       p.x.mulAssign(skew)
       const r = p.length().add(p.x.mul(5).add(bead.z).sin().mul(0.04)).toVar()
       const alpha = r.smoothstep(0.81, 0.9).oneMinus().mul(bead.y)
-      const glint = p.sub(vec2(-0.31, 0.41)).length().smoothstep(0.04, 0.22).oneMinus()
-      const rim = r.smoothstep(0.48, 0.84).mul(p.y.mul(-0.5).add(0.5))
-      const sheen = vec3(0.63, 0.87, 1).mul(rim.mul(0.48).add(glint.mul(1.48)))
+      const glint = p
+        .sub(vec2(-0.31, 0.43))
+        .mul(vec2(0.8, 1.35))
+        .length()
+        .smoothstep(0.04, 0.23)
+        .oneMinus()
+      const rim = r
+        .smoothstep(0.48, 0.79)
+        .mul(r.smoothstep(0.79, 0.9).oneMinus())
+        .mul(p.y.negate().max(0))
+      const sheen = vec3(0.63, 0.87, 1).mul(rim.mul(0.68).add(glint.mul(1.48)))
       const bend = vec2(p.x, p.y.negate()).mul(pixelScale).mul(bead.x).mul(r.mul(0.78).add(0.44))
       const base = refract
         ? viewportSharedTexture(screenUV.sub(bend).clamp(0.002, 0.998)).rgb
@@ -88,9 +104,10 @@ export function lensSpray(scene, camera) {
   drops.renderOrder = 999
   scene.add(drops)
   const m = new T.Matrix4(),
-    point = {}
+    point = {},
+    trace = {}
   function draw(age, quality = 0, warm = false) {
-    drops.visible = warm || (age >= 0 && age < 1.74)
+    drops.visible = warm || (age >= 0 && age < lastDrop)
     if (!drops.visible) return
     camera.layers.enable(4)
     drops.material = quality > 0 ? wet : dry
@@ -119,24 +136,27 @@ export function lensSpray(scene, camera) {
         y = -p.y * height
       const size = p.size * unit
       if (Math.abs(x) > width * 0.5 + size || Math.abs(y) > height * 0.5 + size * 2) continue
-      if (!quality && d.size < 0.023) continue
-      const trail = quality && d.size > 0.054 && age > 0.37 ? 2 : 0
+      if (!quality && d.size < 0.012) continue
+      const trail = quality && d.size > 0.026 && p.stretch > 1.12 ? 2 : 0
       for (let j = trail; j >= 0; j--) {
-        const scale = j ? size * (j === 1 ? 0.29 : 0.13) : size
+        const bead = j ? dropAt(d, age - j * 0.085, trace) : p
+        if (!bead) continue
+        const scale = j ? size * (j === 1 ? 0.29 : 0.15) : size
         m.makeScale(scale, scale * (j ? 1 : p.stretch), 1)
-        m.setPosition(x - d.drift * j * 0.012, y + j * size * p.stretch * 0.5, -1)
+        m.setPosition(bead.x * width, -bead.y * height, -1)
         drops.setMatrixAt(count, m)
         params.setXYZ(count, scale / unit, j ? p.opacity * 0.55 : p.opacity, d.seed * 16)
         count++
       }
     }
+    drops.visible = count > 0
     drops.count = count
     drops.instanceMatrix.needsUpdate = params.needsUpdate = true
   }
   // Auto can drop to Performance after the first frame. Precompile its
   // no-copy variant without another scene render or a second frame texture.
   draw.prepareFallback = async (renderer) => {
-    drops.material = dry
+    draw(0, 0, true)
     await renderer.compileAsync(drops, camera, scene)
   }
   draw.dispose = () => {
