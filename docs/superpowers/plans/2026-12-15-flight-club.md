@@ -33,6 +33,10 @@
 - [x] 22. A Story victory goes straight into the awards film, then race highlights and one results card. Keep skips independent and the trophy safe.
 - [x] 23. Isolate approach and touchdown camera movement from rendering stalls. Cover all three shots and a late landing.
 - [x] 24. Check all four courses from launch through replay, including word animations, audio and the results transition.
+- [x] 25. Run all four courses on a physical Android phone. Check WebGPU and WebGL2 as the phone warms.
+- [x] 26. Leave room for the fullscreen exit tip and check small touch layouts.
+- [x] 27. Frame the player more closely on the runway. Preserve the wider opening shot and cruising view.
+- [x] 28. Tell the player when Auto lowers detail after the race starts. Keep the message brief and secondary to flight prompts.
 
 ## Idea log
 
@@ -109,3 +113,36 @@ Of 14,609 measured intervals, three were over 33 ms. All were during the main Mi
 The replay label previously spent about 20 ms resolving its play glyph on this Mac. A CSS triangle removed that first-use cost. Changes to the audio mixer avoid rescheduling identical gains. Each of the four runs reused a single letter animation canvas across 12–17 prompts. The gameplay effects, lights and other visuals remain enabled. The result is still saved at the line.
 
 Follow-up checks covered an interrupted celebration and replay, music ducking after a fade, and portrait and landscape WebGL2 landings. The two phone-sized tests ran on the Mac and included manual replay. A physical phone is a separate test. The four-course figures precede the final error handling, cache invalidation and approach pitch adjustments.
+
+## Galaxy S23 Ultra device audit
+
+Chrome 158 on Android 17 ran the static build over USB at a measured 60 Hz. The page used a separate loopback address, so the normal Wi-Fi save was untouched. In portrait fullscreen, the 384 × 823 CSS viewport reserved 222 pixels for typing. Auto started with a 1080 × 1690 drawing buffer. The automation sent touch events through the game’s own buttons and keyboard. A temporary observer recorded the animation frame intervals passed into the main loop. No screen recording or mirroring ran during the timed races.
+
+Each cell is one one-lap Rookie run, including countdown and landing, measured in frames per second. Columns run in chronological order. Different heat levels and race events make this a playtest rather than a controlled backend benchmark.
+
+| Course | Initial WebGPU | Initial WebGL2 | Warm WebGPU tuning pass | Revised WebGL2 |
+| --- | ---: | ---: | ---: | ---: |
+| Breezy Isles | 59.71 | 54.09 | 57.09 | 57.26 |
+| Sunset Canyon | 59.54 | 52.27 | 55.68 | 56.75 |
+| Aurora Peaks | 59.65 | 53.94 | 56.81 | 53.07 |
+| Midnight Circuit | 59.57 | 54.56 | 56.30 | 52.56 |
+
+- The coldest WebGPU runs were closest to 60 fps. With a warm phone, WebGPU and WebGL2 overlapped. Sunset Canyon measured 55.12 fps in the last WebGPU recheck. Battery temperature rose from 29.9 to 37.1 °C across the session. The battery sensor does not measure GPU temperature.
+- A separate diagnostic lap on Sunset showed 29 WebGPU render pipeline creations during play. The same course with the stage warmed behind loading had none. The four revised WebGL2 briefings had the scene ready in 2.1–3.4 seconds, within the normal five-second Rookie tip.
+- In a warm pre-change WebGPU run, dropping shadows and restoring them caused long gaps when the buffer changed. The worst frame lasted 383.7 ms. The revised Auto mode first lowers the pixel count while retaining the water mirror and shadows. On touch screens, only actual racing counts toward higher detail. Changes to the lowest tier last until the next flight.
+- Auto still has a measurable cost. A WebGL2 frame on Aurora lasted 116.7 ms as the game changed resolution. Do not interpret an average as a guarantee of smooth frames.
+- Verified the Chrome exit hint on the Galaxy. The initial 87 CSS pixel clearance worked on the Galaxy. The Realme showed a three-line hint, so portrait phones now reserve at least 114 CSS pixels. The notification at the lower edge appears only after a runtime downgrade. It gives way to alerts and leaves the typing target clear. Manual graphics settings bypass adaptation.
+- The opening stays wide enough to establish the lineup. The camera then comes closer behind the plane, pulls back over takeoff, and approaches again on the last runway pass. The model, wheel heights and racing field of view stay unchanged.
+
+## Realme P3 Ultra device audit
+
+Chrome 158 on the RMX5030 ran at 60 Hz in portrait. Android reported a 1272 × 2800 physical screen. With the keyboard open the initial drawing buffer was 1086 × 1748. WebGPU increased the resolution to 1270 × 2044 in every trial. On two courses it later stepped back down. The phone was cooler for the WebGPU laps and warmed during the later WebGL2 runs.
+
+| Course | WebGPU fps | WebGL2 fps | Longest WebGPU interval | Longest WebGL2 interval |
+| --- | ---: | ---: | ---: | ---: |
+| Breezy Isles | 57.51 | 57.73 | 99.8 ms | 83.1 ms |
+| Sunset Canyon | 58.35 | 57.21 | 83.1 ms | 66.5 ms |
+| Aurora Peaks | 59.01 | 57.82 | 116.5 ms | 83.3 ms |
+| Midnight Circuit | 60.01 | 57.45 | 33.5 ms | 83.1 ms |
+
+All eight races finished in first place with the touch driver. The slower WebGL2 opening scene needed 5.07 seconds to prepare on the first race. The remaining loads took 2.20–4.36 seconds. The second screenshot of Chrome’s taller exit hint confirmed the course names and all stars stayed visible. These runs used isolated origins and did not install an app.

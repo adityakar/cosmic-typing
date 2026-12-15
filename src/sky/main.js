@@ -130,6 +130,7 @@ function save() {
 const screenButton = $('expand')
 function displayControl() {
   const full = !!document.fullscreenElement
+  home.classList.toggle('immersive', full)
   const installed =
     navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   screenButton.hidden = !full && (installed || (home.hidden && !canExpand(document)))
@@ -596,7 +597,7 @@ function tick(now) {
     flight.advance(dt)
     if (count !== Math.ceil(flight.countdown)) audio.note(count === 1 ? 5 : 1)
     react()
-    instruments.draw(!!audio.wordSource)
+    instruments.draw(!!audio.wordSource, world?.reducedFor)
     world?.draw(dt)
     audio.engine(flight)
     if (flight.done) {

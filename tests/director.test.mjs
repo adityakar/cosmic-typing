@@ -236,7 +236,7 @@ test('auto resists a single slow pan, then trims supersampling before losing lig
   for (let i = 0; i < 2; i++) adjustQuality(state, 32)
   assert.equal(state.quality, 0)
   for (let i = 0; i < 4; i++) adjustQuality(state, 60)
-  assert.equal(state.quality, 1)
+  assert.equal(state.quality, 0, 'no second shadow recompile before next race')
   assert.equal(state.post, false)
 })
 
@@ -269,6 +269,77 @@ test('aborting preflight releases a suspended animation frame immediately', asyn
   controller.abort()
   assert.equal(await wait, false)
   assert.equal(cancelled, 19)
+})
+
+test('mobile auto preserves the mirror and shadows as its pixel budget falls', async () => {
+  const { adjustQuality } = await import('../src/sky/graphics.js')
+  const s = { quality: 2, ceiling: 2, post: false, touch: true, good: 0, pixels: 1825200 }
+  for (const fps of [52, 60, 53]) adjustQuality(s, fps)
+  assert.equal(s.quality, 2)
+  assert.ok(!s.reduced)
+  adjustQuality(s, 53)
+  assert.equal(s.quality, 1)
+  assert.equal(s.reduced, true)
+  for (const fps of [50, 60, 51]) adjustQuality(s, fps)
+  assert.ok(!s.trim)
+  adjustQuality(s, 51)
+  assert.equal(s.trim, 1350000)
+  for (const fps of [38, 39]) adjustQuality(s, fps)
+  assert.equal(s.quality, 1)
+  assert.equal(s.trim, 850000)
+  for (let i = 0; i < 8; i++) adjustQuality(s, 60)
+  assert.equal(s.quality, 1)
+  assert.equal(s.ceiling, 1)
+})
+
+test('Auto on a smaller screen skips ineffective reductions and keeps a necessary fallback for the race', async () => {
+  const { adjustQuality } = await import('../src/sky/graphics.js')
+  const s = { quality: 1, ceiling: 2, post: false, touch: true, good: 0, pixels: 1024000 }
+  for (const fps of [39, 39]) adjustQuality(s, fps)
+  assert.equal(s.quality, 1)
+  assert.equal(s.trim, 850000)
+  for (const fps of [25, 26]) adjustQuality(s, fps)
+  assert.equal(s.quality, 0)
+  for (let i = 0; i < 6; i++) adjustQuality(s, 60)
+  assert.equal(s.quality, 0)
+})
+
+test('smooth phone flight can earn more detail without showing a downgrade message', async () => {
+  const { adjustQuality } = await import('../src/sky/graphics.js')
+  const s = { quality: 1, ceiling: 2, post: false, touch: true, good: 0 }
+  for (let i = 0; i < 4; i++) adjustQuality(s, 60)
+  assert.equal(s.quality, 1)
+  for (let i = 0; i < 2; i++) adjustQuality(s, 60)
+  assert.equal(s.quality, 2)
+  assert.ok(!s.reduced)
+})
+
+test('a lost desktop lighting pass is a real Auto downgrade', async () => {
+  const { adjustQuality } = await import('../src/sky/graphics.js')
+  const s = { quality: 1, ceiling: 1, post: true, good: 0 }
+  adjustQuality(s, 37)
+  assert.ok(!s.reduced)
+  adjustQuality(s, 38)
+  assert.equal(s.post, false)
+  assert.equal(s.reduced, true)
+})
+
+test('quality notice waits for a clear moment, yields to alerts and appears once', async () => {
+  const { qualityMessage } = await import('../src/sky/instruments.js')
+  for (const target of ['phone', 'computer']) {
+    const read = qualityMessage()
+    assert.equal(read(null, 0, true), '')
+    assert.equal(read(target, 1, false), '')
+    const line = read(target, 4, true)
+    assert.ok(line.includes(target) && line.includes('this race'))
+    assert.equal(read(target, 5, true), line)
+    assert.equal(read(target, 6, false), '')
+    assert.equal(read(target, 7, true), '')
+    assert.equal(read(target, 22, true), '')
+    const next = qualityMessage()
+    assert.equal(next(target, 4, true), line)
+    assert.equal(next(target, 9, true), '')
+  }
 })
 
 test('a failed warmup restores culling and nested visibility before launch', async () => {

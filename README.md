@@ -4,6 +4,8 @@ A 3D air race controlled by typing. On a phone, slide the glass arrow to the rig
 
 Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Enter or tap the item button to activate a power. Space also activates an item unless a typed gap is expected. Escape pauses. Touch screens have an on-screen keyboard.
 
+**Graphics** in Settings defaults to Auto. If the device struggles for several seconds, the game lowers detail for that race. A short notice appears when the flight status area is free. Each new race starts with a fresh assessment. Choosing Performance, High or Ultra keeps your chosen setting.
+
 ## Midnight Grand Prix
 
 Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight Circuit opens for one night. Win all three qualifying races to reach Blaze. Finishing in any place opens the next qualifier. Choose **Go for gold** to retry a missing win. Come back with **Continue** or tap a completed chapter to fly it again. Story uses your lap and class settings, with Rookie for Practice. Quick Race offers all four courses independently and keeps your hangar selection.

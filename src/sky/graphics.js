@@ -104,14 +104,29 @@ export function warmScene(scene, render) {
 // keep the screen-space lighting and don't repeat that resize this race.
 export function adjustQuality(state, fps) {
   state.good = fps > 57 ? state.good + 1 : 0
-  state.slow = fps < (state.quality === 2 ? 51 : 42) ? (state.slow ?? 0) + 1 : 0
-  if (state.slow >= 2) {
+  // On a warm phone, try smaller buffers before disabling the mirror
+  // and shadows. Switching off shadows changes the shaders for the scene.
+  const pixels = Math.min(state.pixels ?? standardPixels, state.trim || standardPixels)
+  const canTrim = state.touch && state.quality === 1 && pixels > 850000
+  let threshold = state.touch ? 29 : 42
+  if (state.quality === 2) threshold = state.touch ? 55 : 51
+  else if (canTrim) threshold = state.trim ? 47 : 53
+  state.slow = fps < threshold ? (state.slow ?? 0) + 1 : 0
+  if (state.slow >= 2 && state.quality > 0) {
     state.slow = 0
+    state.reduced = true
     if (state.quality === 2) state.quality = state.ceiling = 1
     else if (state.post) state.post = false
-    else state.quality = 0
+    else if (canTrim) {
+      state.trim = pixels > 1350000 ? 1350000 : 850000
+      state.ceiling = 1
+    } else {
+      state.quality = 0
+      state.ceiling = 0
+    }
   }
-  if (state.good >= 4 && state.quality < state.ceiling) {
+  // Give phones a stretch of actual flight before raising detail.
+  if (state.good >= (state.touch ? 6 : 4) && state.quality < state.ceiling) {
     state.quality++
     state.good = 0
   }
@@ -178,26 +193,36 @@ export async function viewport(root, scene, camera, setting, onLost) {
   let sampleTime = 0,
     frames = 0,
     repaint
-  const state = { quality, post: false, good: 0, slow: 0, ceiling: 2 }
+  const state = {
+    quality,
+    post: false,
+    good: 0,
+    slow: 0,
+    ceiling: 2,
+    touch: matchMedia('(pointer:coarse)').matches,
+    trim: 0,
+    reduced: false
+  }
   let previousSize,
     pixelLimit = maxPixels
-  const resize = () => {
+  const resize = (redraw = true) => {
     const w = root.clientWidth,
       h = root.clientHeight
     if (!w || !h) return
-    const size = [w, h, devicePixelRatio, quality, pixelLimit].join('/')
+    const size = [w, h, devicePixelRatio, quality, pixelLimit, state.trim].join('/')
     if (previousSize === size) return
     previousSize = size
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     const ratio = Math.min(
       devicePixelRatio,
-      Math.sqrt([850000, standardPixels, pixelLimit][quality] / (w * h))
+      Math.sqrt([850000, state.trim || standardPixels, pixelLimit][quality] / (w * h))
     )
     renderer.setDrawingBufferSize(w, h, ratio)
+    state.pixels = canvas.width * canvas.height
     renderer.shadowMap.enabled = quality > 0
     renderer.shadowMap.type = T.PCFShadowMap
-    if (canvas.isConnected) repaint?.()
+    if (redraw && canvas.isConnected) repaint?.()
   }
   function measure(dt) {
     if (!auto || dt <= 0) return
@@ -205,13 +230,14 @@ export async function viewport(root, scene, camera, setting, onLost) {
     frames++
     if (sampleTime < 2.4) return
     const fps = frames / sampleTime
-    const before = quality
+    const before = quality,
+      trimmed = state.trim
     adjustQuality(state, fps)
     quality = state.quality
-    if (quality !== before) resize()
+    if (quality !== before || trimmed !== state.trim) resize(false)
     frames = sampleTime = 0
   }
-  const observer = new ResizeObserver(resize)
+  const observer = new ResizeObserver(() => resize())
   resize()
   observer.observe(root)
   root.prepend(canvas)
@@ -227,7 +253,7 @@ export async function viewport(root, scene, camera, setting, onLost) {
     // A Three.js PassNode and the water mirror update once per browser
     // frame. Rendering repeatedly in one tick would only time the final quad.
     async prepare(render, signal) {
-      const queue = renderer.backend.device.queue
+      const queue = renderer.backend.device?.queue
       const trial = auto && state.post
       if (trial) {
         state.quality = quality = 2
@@ -235,6 +261,7 @@ export async function viewport(root, scene, camera, setting, onLost) {
       }
       const tested = canvas.width * canvas.height
       render(true)
+      if (!queue) return
       await queue.onSubmittedWorkDone()
       if (!trial || signal.aborted) return
       const target = await preflightBudget(tested, async (limit) => {

@@ -549,3 +549,16 @@ button.ticket:enabled:hover {
     max-width: 65%;
   }
 }
+
+#scene #announcer.tuned {
+  display: block;
+  white-space: pre-line;
+  border-color: #85dbff;
+  font-size: clamp(12px, 1.3vw, 18px);
+  line-height: 1.22;
+  color: #ceefff;
+  text-align: center;
+}
+#announcer.tuned::first-line {
+  color: #ffdf65;
+}

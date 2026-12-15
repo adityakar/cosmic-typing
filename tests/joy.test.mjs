@@ -206,6 +206,20 @@ test('celebration launches only at contact and fireworks stay above the strip', 
   }
   assert.equal(new Set([0, 1, 2].map((style) => landingShot(style, 24).side)).size, 3)
 })
+test('only the launch and final runway get a closer view, with extra wing room on phones', async () => {
+  const { runwayCloseup } = await import('../src/sky/finish.js')
+  for (const aspect of [0.62, 1.64, 2.9]) {
+    const weight = (d) => runwayCloseup(d, 2 * LAP, aspect)
+    assert.ok(weight(-22) >= 0.19 && weight(-22) <= 0.32)
+    assert.equal(weight(-22), weight(2 * LAP + 24))
+    for (const d of [50, LAP, 2 * LAP - 90]) assert.equal(weight(d), 0)
+    for (let d = -22; d < 2 * LAP + 45; d += 0.5)
+      assert.ok(Math.abs(weight(d + 0.5) - weight(d)) < 0.008)
+  }
+  assert.equal(runwayCloseup(-22, LAP, 1.64, 1), 0, 'keep the wide establishing shot')
+  assert.ok(runwayCloseup(0, LAP, 0.62) < runwayCloseup(0, LAP, 1.7))
+})
+
 test('landing prompt eases a moving glide back to chase view without dragging the plane backwards', async () => {
   const { joinApproach } = await import('../src/sky/finish.js')
   const { PerspectiveCamera, Object3D } = await import('three/webgpu')

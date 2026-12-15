@@ -3,7 +3,8 @@ async (page) => {
   const url = page.url()
   for (const [width, height, reduce] of [
     [873, 393, false],
-    [390, 833, true]
+    [390, 833, true],
+    [363, 800, true]
   ]) {
     const context = await page
       .context()
@@ -85,6 +86,27 @@ async (page) => {
           !captures[1].toLowerCase().includes('story'))
       )
         throw Error('Missing content in wave ' + JSON.stringify(captures).slice(0, 400))
+      // Simulate fullscreen entry after a denied request. Android's
+      // fullscreen hint is browser UI, outside the page and its screenshots.
+      const layout = await phone.evaluate(() => {
+        Object.defineProperty(document, 'fullscreenElement', {
+          configurable: true,
+          value: document.documentElement
+        })
+        document.dispatchEvent(new Event('fullscreenchange'))
+        const cards = [...document.querySelectorAll('#routes .card')].map((b) =>
+          b.getBoundingClientRect()
+        )
+        const bottom = innerHeight - Math.max(...cards.map((r) => r.bottom))
+        const gap =
+          Math.min(...cards.map((r) => r.top)) -
+          document.querySelector('.setup').getBoundingClientRect().bottom
+        return { bottom, gap }
+      })
+      if (layout.bottom < (width < height ? 108 : 58) || layout.gap < 12)
+        throw Error(
+          'Fullscreen controls overlap the exit hint or the selector ' + JSON.stringify(layout)
+        )
       results.push({ width, height, reduce })
     } finally {
       await context.close()

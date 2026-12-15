@@ -1,4 +1,4 @@
-import { fireworks, landingShot, celebrationProgress, joinApproach } from './finish.js'
+import { fireworks, landingShot, celebrationProgress, joinApproach, runwayCloseup } from './finish.js'
 import { lensSpray } from './spray.js'
 import { FlightTape } from './tape.js'
 import { pickup } from './collectible.js'
@@ -81,9 +81,12 @@ export async function createWorld(
     return
   }
   const { renderer } = frame
-  const desktop = !matchMedia('(pointer:coarse)').matches
+  const desktop = !frame.state.touch
+  const device = desktop ? 'computer' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'device'
   const advanced = quality === 'ultra' || (quality === 'auto' && desktop)
-  const preflight = renderer.backend.isWebGPUBackend && desktop && quality !== 'low'
+  // Warm the actual renderer during the briefing. Coarse pointers still use
+  // direct lighting in Auto, so there is no extra post-processing trial.
+  const preflight = quality !== 'low' && (renderer.backend.isWebGPUBackend || !desktop)
   let post
   if (renderer.backend.isWebGPUBackend && advanced) {
     try {
@@ -210,7 +213,7 @@ export async function createWorld(
   }
   function draw(dt, warm = false) {
     if (signal.aborted) return
-    frame.measure(dt)
+    if (!frame.state.touch || race.phase === 'race') frame.measure(dt)
     sun.castShadow = frame.quality > 0
     // In the last lesson, reach Luna just as the sparks appear. Ordinary
     // races still wait for a confirmed spinout before moving the camera.
@@ -321,10 +324,11 @@ export async function createWorld(
       follow.lerp(path.at(d - 12.6, side * 0.38 + 2.6, 4.7 + height * 0.88), pull)
       target.lerp(plane.position, pull * 0.32)
     }
+    let shot = 0
     if (focus) {
       const t = focus.elapsed / 1.8
       const approach = race.school ? (passingShot ? 1 - passingShot.left / leadTime : 1) : t / 0.19
-      const shot = smooth(approach) * smooth((1 - t) / 0.26)
+      shot = smooth(approach) * smooth((1 - t) / 0.26)
       const subject =
         focus.key === pilot ? plane : others[race.rivals.findIndex((r) => r.key === focus.key)].obj
       const at = subject.position
@@ -347,8 +351,11 @@ export async function createWorld(
 
     if (motion && (approaching || landing || rolling) && d > race.length - 12) {
       const pastLine = d - race.length
-      const shot = landingShot(style, pastLine, progress)
-      follow.lerp(path.at(d + shot.along, shot.side, height + shot.height), smooth((pastLine + 12) / 12))
+      const orbit = landingShot(style, pastLine, progress)
+      follow.lerp(
+        path.at(d + orbit.along, orbit.side, height + orbit.height),
+        smooth((pastLine + 12) / 12)
+      )
       target.lerp(plane.position, smooth((pastLine + 10) / 20))
     }
     camera.position.copy(follow)
@@ -356,6 +363,11 @@ export async function createWorld(
       const angle = takeoff * 2.4
       camera.position.copy(path.at(d - 9 * Math.cos(angle), 7 * Math.sin(angle), 3.6 + height * 0.9))
       target.lerp(plane.position, smooth(takeoff * 4))
+    }
+    const closeup = runwayCloseup(d, race.length, aspect, takeoff) * (1 - shot)
+    if (closeup) {
+      camera.position.lerp(plane.position, closeup)
+      target.lerp(plane.position, closeup * 1.68)
     }
     camera.fov = T.MathUtils.damp(
       camera.fov,
@@ -510,14 +522,23 @@ export async function createWorld(
     lens?.(-1)
     if (preflight && (await nextPaint(signal))) {
       draw(0)
-      await renderer.backend.device.queue.onSubmittedWorkDone()
+      await renderer.backend.device?.queue.onSubmittedWorkDone()
     }
     if (signal.aborted) {
       dispose()
       return
     }
     frame.onResize(renderFrame)
-    return { draw, react, dispose, projection, playback: tape ? playback : null }
+    return {
+      draw,
+      react,
+      dispose,
+      projection,
+      playback: tape ? playback : null,
+      get reducedFor() {
+        return frame.state.reduced ? device : null
+      }
+    }
   } catch (error) {
     dispose()
     throw error

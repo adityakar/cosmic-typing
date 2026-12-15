@@ -6,6 +6,24 @@ import { pilots } from './flight.js'
 const $ = (id) => document.getElementById(id)
 const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
 const names = ['1st', '2nd', '3rd', '4th']
+// The status slot belongs to the pilot first. Do not replay this note
+// after an alert, or show it for manual settings and initial calibration.
+export function qualityMessage() {
+  let end,
+    message = ''
+  return (device, time, clear) => {
+    if (!clear) {
+      if (end !== undefined) end = -1
+      return ''
+    }
+    if (device && end === undefined) {
+      message = 'Graphics lowered for this race\nSmoother play on your ' + device
+      end = time + 4
+    }
+    return time < end ? message : ''
+  }
+}
+
 export function instruments(game, race, keys, pilot, send, use, help, choose) {
   game.classList.toggle('keyboard', keys)
   game.innerHTML = `
@@ -221,7 +239,8 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
     const next = String(value)
     if (el.textContent !== next) el.textContent = next
   }
-  function draw(speaking) {
+  const quality = qualityMessage()
+  function draw(speaking, reducedFor) {
     sync()
     if (speaking !== undefined && race.bee?.entry) $('listen').classList.toggle('talking', speaking)
     const r = race
@@ -306,8 +325,15 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
                       : r.time < until
                         ? message
                         : ''
-    $('announcer').classList.toggle('alert', !!incoming)
-    if ($('announcer').textContent !== text) $('announcer').textContent = text
+    const detail = quality(
+      reducedFor,
+      r.time,
+      !text && r.phase === 'race' && !r.school && !r.choice && !r.highlight && !r.held && !incoming
+    )
+    const status = $('announcer')
+    status.classList.toggle('alert', !!incoming)
+    status.classList.toggle('tuned', !!detail)
+    if (status.textContent !== (text || detail)) status.textContent = text || detail
   }
   return { draw, notice }
 }

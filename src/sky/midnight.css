@@ -428,6 +428,51 @@
   }
 }
 
+/* Keep the course names above Chrome's fullscreen exit hint. Avoid
+   shifting a touch target when the browser dismisses its own overlay. */
+@media (pointer: coarse) and (max-width: 600px) and (max-aspect-ratio: 9/10) {
+  #home.immersive {
+    --exit-hint: max(114px, 10.6dvh);
+    --course-height: clamp(91px, calc(23dvh - 60px), 15.5dvh);
+  }
+  #home.immersive #routes {
+    bottom: var(--exit-hint);
+  }
+  #home.immersive #routes::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    width: 114vw;
+    left: -9vw;
+    bottom: calc(-1 * var(--exit-hint));
+    height: min(80px, 12dvh);
+    transform: skewX(-14deg);
+    background: conic-gradient(#43acff47 25%, transparent 0 50%, #43acff47 0 75%, transparent 0) 0 0 / 40px 40px;
+    mask-image: linear-gradient(transparent, #000);
+  }
+  #home.immersive #routes .card {
+    height: var(--course-height);
+  }
+  #home.immersive #title {
+    top: auto;
+    bottom: calc(var(--exit-hint) + var(--course-height) + 4.4dvh);
+  }
+  #home.immersive #title h1 {
+    width: min(100%, 36dvh);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  #home.immersive #routes {
+    bottom: max(62px,16dvh);
+  }
+  #home.immersive #routes .card {
+    height: 16.4dvh;
+  }
+  #home.immersive #title h1 {
+    width: 86%;
+  }
+}
+
 #movie.departing {
   pointer-events: none;
   animation: turnPage 0.56s cubic-bezier(0.45, 0, 0.42, 1) both;

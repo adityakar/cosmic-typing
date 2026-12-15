@@ -1,6 +1,16 @@
 import * as T from 'three/webgpu'
 import { ROLL_SECONDS } from './race.js'
 
+// Dolly toward the pilot only on the starting grid and the last approach.
+// The narrow portrait view needs more space for both wing tips.
+export function runwayCloseup(distance, length, aspect, orbit = 0) {
+  const launch = 1 - T.MathUtils.smoothstep(distance, -6, 34)
+  const arrival = T.MathUtils.smoothstep(distance - length, -68, -4)
+  const wide = T.MathUtils.smoothstep(aspect, 0.64, 1.55)
+  const amount = T.MathUtils.lerp(0.207, 0.29, wide)
+  return amount * Math.max(launch * (1 - wide * T.MathUtils.smoothstep(orbit, 0.16, 1)), arrival)
+}
+
 // The race clock has stopped, but the last sparks and camera still move
 // until the results card comes in. Never extend the plane's braking curve.
 export function celebrationProgress(rollout, elapsed) {
