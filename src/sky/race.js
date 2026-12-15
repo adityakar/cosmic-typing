@@ -53,11 +53,43 @@ export function offer(position, index) {
   return deck[index % deck.length]
 }
 const sets = [
-  'air fox cat jet hop sky red sun hot map run bee fun sea fly fin owl',
-  'kite bird wind peak blue rain hill soar mist wing arch moon plum sand',
-  'drift cloud mango eagle storm glide pilot flame spark river swoop',
-  'valley canyon flight orange breeze comet forest splash island rainbow feather'
+  'air fox cat jet hop sky red sun hot map run bee fun sea fly fin owl bat gem key hat fan win zip bay top dog pop joy fog hut toy wet dot web pin ink',
+  'kite bird wind peak blue rain hill soar mist wing arch moon plum sand dive wave zoom boat gold dusk snow flag soft ring jump swim tree warm leaf turn star calm grow rock',
+  'drift cloud mango eagle storm glide pilot flame spark river swoop comet coral beach trail light climb speed tiger zebra grain night wings smile chase crisp shine north cabin magic maple',
+  'valley canyon flight orange breeze sunset forest splash island rainbow feather silver lantern thunder planet horizon blanket meadow whistle dolphin rocket marble yellow engine castle bright dragon glacier summit desert'
 ].map((s) => s.split(' '))
+
+// Persist only indices from the known vocabulary. Scripted lessons and
+// item choices never consume these decks.
+export function readDecks(raw) {
+  const decks = {}
+  sets.forEach((bag, i) => {
+    const ids = raw?.[i]
+    if (
+      Array.isArray(ids) &&
+      ids.length <= bag.length &&
+      new Set(ids).size === ids.length &&
+      ids.every((n) => Number.isInteger(n) && n >= 0 && n < bag.length)
+    )
+      decks[i] = ids
+  })
+  return decks
+}
+function drawWord(decks, index, previous) {
+  const bag = sets[index]
+  const fresh = !decks[index]
+  if (!decks[index]?.length) {
+    const order = bag.map((_, i) => i)
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    if (fresh && index === 0) order.push(...order.splice(order.indexOf(bag.indexOf('sun')), 1))
+    if (bag[order.at(-1)] === previous) order.unshift(order.pop())
+    decks[index] = order
+  }
+  return bag[decks[index].pop()]
+}
 
 const step = 1 / 60
 const bound = (x, min, max) => Math.max(min, Math.min(x, max))
@@ -108,7 +140,14 @@ export class Race {
   listening = 0
   events = []
 
-  constructor(id, mode, pilot, recent, { laps = 2, cinematic = true, book, school = false } = {}) {
+  constructor(
+    id,
+    mode,
+    pilot,
+    recent,
+    { laps = 2, cinematic = true, book, decks = {}, school = false } = {}
+  ) {
+    this.decks = decks
     this.school = school
     if (school) {
       laps = 1
@@ -281,15 +320,30 @@ export class Race {
     } else {
       const difficulty =
         Number(this.lap > 1) + Number(this.mode === 'ace' || this.mode === 'champion') + this.id
-      const bag = sets[Math.min(3, difficulty + Number(this.words % 5 === 3))]
-      let word = this.words === 0 && this.id === 0 ? 'sun' : bag[Math.floor(Math.random() * bag.length)]
-      if (word === this.lastWord) word = bag[(bag.indexOf(word) + 1) % bag.length]
+      let word
+      if (!this.school)
+        word = drawWord(
+          this.decks,
+          Math.min(3, difficulty + Number(this.words % 5 === 3)),
+          this.lastWord
+        )
       if (this.school)
         word = ['sun', 'sky', 'fly', 'sea', 'wing', 'cloud', 'air', 'bird', 'loop', 'jet', 'hill'][
           this.words % 11
         ]
       this.options = [{ word }]
     }
+  }
+
+  actionFor(key) {
+    if (key === 'Enter') return 'use'
+    if (key !== ' ') return null
+    const word = this.options[0]?.word
+    const gap = word?.indexOf(' ') ?? -1
+    // A missed letter just before a gap should give typing feedback.
+    return gap >= 0 && (this.offset === gap || (this.dirty && this.offset > 0 && this.offset < gap))
+      ? 'type'
+      : 'use'
   }
 
   type(key) {
@@ -706,7 +760,9 @@ export class Race {
       : this.id === 0 || this.id === 3
         ? (previous - 1) * LAP + 394
         : Infinity
-    if (this.distance < fall && this.distance + this.speed * step >= fall) this.emit('mist')
+    // The sheet bends towards us by about 2.5 metres before reaching the lake.
+    const curtain = fall - 2.5
+    if (this.distance < curtain && this.distance + this.speed * step >= curtain) this.emit('mist')
     // Reserve the home straight for the student's own launch, even after a long wait.
     if (this.lessonPending && this.distance >= this.length - 245) this.length += LAP
     this.distance = Math.min(this.length, this.distance + this.speed * step)

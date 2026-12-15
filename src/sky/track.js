@@ -1,3 +1,4 @@
+import { runway } from './asphalt.js'
 import { life } from './life.js'
 import { cascades } from './cascade.js'
 import * as T from 'three/webgpu'
@@ -332,7 +333,7 @@ export function buildCourse(scene, track, id, land, scenery, volume, race) {
   // Raised island airstrip, lights, threshold stripes and safety chevrons.
   const deck = (d, x, h, w, y, l, c) => box.add(at(d, x, h - 7), w, y, l, c, turn)
   deck(7, 0, -1, 22, 1.9, 88, 0x344064)
-  deck(7, 0, -0.06, 20, 0.12, 88, 0x394561)
+  runway(scene, at(7, 0, -7), turn)
   for (let d = -29; d < 49; d += 5) deck(d, 0, 0.015, 0.23, 0.03, 2.7, 0xf9fbff)
   for (const side of [-1, 1]) {
     deck(7, side * 8, 0.015, 0.17, 0.03, 86, 0xffffff)
@@ -362,14 +363,17 @@ export function buildCourse(scene, track, id, land, scenery, volume, race) {
   }
   const activity = id === 3 ? null : life(scene, track, id, box, trunk)
   for (const pool of [trunk, crown, box]) pool.build(scene)
-  return (t, distance, quality) => {
+  return (t, distance, quality, focus) => {
     const eye = at(distance)
     activity?.(t, eye, quality)
     for (const obj of stacks)
       obj.visible = obj.position.distanceToSquared(eye) < (quality ? 102400 : 72900)
     for (let i = 0; i < rings.length; i++) {
       const ahead = (i * 40 - (distance % LAP) + LAP) % LAP
-      rings[i].visible = ahead < 185 || ahead > LAP - 5
+      // Keep the camera's close orbit clear of track hoops in highlights.
+      rings[i].visible =
+        (ahead < 185 || ahead > LAP - 5) &&
+        (!focus || rings[i].position.distanceToSquared(focus) > 18 * 18)
     }
     airships.forEach(([o, y, fire], i) => {
       o.visible = o.position.distanceToSquared(eye) < 48400

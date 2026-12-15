@@ -59,14 +59,22 @@ export function classPicker(trigger, panel, prefs, change, champion) {
     panel.showModal()
     choices.find((b) => b.dataset.mode === prefs.mode).focus({ preventScroll: true })
   }
+  return update
 }
 
-export function briefing(game, id, mode, laps, keys, school) {
+export function briefing(game, id, mode, laps, keys, school, story, blend) {
   const started = performance.now()
   const card = document.createElement('div')
   card.id = 'loading'
   card.setAttribute('role', 'status')
-  card.innerHTML = `<img alt="" src="/static/sky/${id === 3 ? 'story/reveal' : 'grid'}.webp" fetchpriority="high">
+  const orientation = matchMedia('(orientation:portrait)').matches ? 'portrait/' : ''
+  const art = story
+    ? 'story/' + orientation + ['grid', 'canyon', 'radio', 'reveal'][id]
+    : id === 3
+      ? 'story/reveal'
+      : 'grid'
+  if (blend) card.classList.add('handoff')
+  card.innerHTML = `<img alt="" src="/static/sky/${art}.webp"  fetchpriority="high">
  <div class="departure">
    <strong>${classes[mode].name} · ${laps + (laps === 1 ? ' lap' : ' laps')}</strong>
    <h2>${school ? 'Flight School' : routes[id].name}</h2>

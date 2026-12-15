@@ -5,7 +5,7 @@ Spelling voice by Niharika, Visual Kids Storyteller, via ElevenLabs.
 Original course art, key art, lettering, cloud and vehicle assets created
 for Sky Sprint with OpenAI image generation, Nano Banana through Antigravity,
 Gemini Nano Banana 3 and Tripo Studio HD v3.5. Music, sound effects and
-voice clips were generated with ElevenLabs. Midnight Grand Prix shorts use original art animated with Kling 4.0 Flash
+voice clips were generated with ElevenLabs. Midnight Grand Prix shorts use original art animated with Kling 4.5 Preview, Kling 4.0 Flash
 and Kling 2.5 Turbo Standard through Higgsfield. The sound mix uses separate
 ElevenLabs recordings. No live generation is needed.
 

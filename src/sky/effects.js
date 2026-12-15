@@ -77,7 +77,7 @@ export function balloon() {
 }
 
 // History of each wing tip, advected back along the flight path.
-export function trail(scene, side, wing) {
+export function trail(scene, side, wing, style) {
   const count = 34
   const points = Array.from({ length: count }, () => new T.Vector3())
   const geo = new T.BufferGeometry()
@@ -120,7 +120,13 @@ export function trail(scene, side, wing) {
         t = i / count
       if (i > 0 && p.distanceToSquared(points[i - 1]) > 64) p.copy(points[i - 1])
       const width = (0.015 + t * 0.09) * (lit ? 2 : 1)
-      if (lit) color.setHSL((time * 0.45 + t * 0.7 + side * 0.07) % 1, 1, 0.62)
+      if (style?.hue != null)
+        color.setHSL(
+          (style.hue + t * 0.09 + 0.024 * Math.sin(time * 5 + i * 0.4)) % 1,
+          1,
+          lit ? 0.63 : 0.74
+        )
+      else if (lit) color.setHSL((time * 0.45 + t * 0.7 + side * 0.07) % 1, 1, 0.62)
       else color.setRGB(0.72, 0.96, 1)
       for (let k = 0; k < 2; k++) {
         position.setXYZ(i * 2 + k, p.x + (k ? width : -width), p.y, p.z)

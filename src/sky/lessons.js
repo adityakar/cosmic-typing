@@ -40,7 +40,7 @@ export function flightTip(id, keys, school) {
       'boost',
       keys
         ? 'Tap Space between words. Tap your gold item to use it.'
-        : 'Type Space between words. Press Enter to use your item.'
+        : 'Space types a gap or uses your item. Enter always uses it.'
     ]
   else if (school) tip = ['shield', 'Follow your coach. No one can lose in Flight School.']
   else {

@@ -380,26 +380,6 @@ button.ticket:enabled:hover {
     top: 9px;
   }
 }
-@media (max-width: 445px) {
-  #panel .awards .stars {
-    font-size: 25px;
-    justify-content: flex-start;
-    margin-left: 0.1em;
-  }
-}
-@media (orientation: landscape) and (max-height: 760px) {
-  #panel:has(.report) #watch {
-    right: auto;
-    left: 20px;
-    top: 15px;
-  }
-  #panel:has(.report) .awards .stars {
-    justify-content: center;
-    padding-left: 48px;
-  }
-}
-
-/* First-time pilots can see the school before reaching for Play. */
 #school.firstFlight {
   position: relative;
   color: #062459;

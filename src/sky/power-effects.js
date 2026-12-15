@@ -297,8 +297,8 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
     light.color.setHex(color)
     light.intensity = strength
   }
-  function launch(u) {
-    const shot = race.shots.find((s) => s.target === u.state.key)
+  function launch(u, shots = race.shots) {
+    const shot = shots.find((s) => s.target === u.state.key)
     const rocket = u.spark
     rocket.visible = !!shot
     if (shot) {
@@ -330,7 +330,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
         rocket.quaternion.copy(camera.quaternion)
         return
       }
-      if (u.shot !== shot) {
+      if (!u.shot || u.shot.source !== shot.source || u.shot.left < shot.left) {
         u.shot = shot
         u.trail.length = 0
       }
@@ -344,6 +344,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
         if (!u.trail.length || now - u.trail[0].born > 0.009) u.trail.unshift({ p: tail, born: now })
       }
     }
+    if (!shot) u.shot = null
     while (u.trail.length && now - u.trail.at(-1).born > 0.99) u.trail.pop()
     for (const { born, p } of u.trail) {
       const t = now - born
@@ -366,9 +367,9 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
   // Ember streaks leave the motor as the plane rolls. Smoke stays in
   // world space so it separates from the aircraft even during the cut.
   const engine = new T.Vector3()
-  function sputter(u) {
+  function sputter(u, spinning) {
     const history = u.soot
-    if (u.state.spin > 0) {
+    if (spinning) {
       engine.set(0.06, -0.055, 0.14).applyMatrix4(u.obj.matrixWorld)
       if (!history.length || now - history[0].born > 0.021)
         history.unshift({ p: engine.clone(), born: now })
@@ -397,7 +398,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
       }
     }
   }
-  function splash(u) {
+  function splash(u, spin = u.state.spin) {
     if (!u.obj.visible) return
     if (!motion) {
       if (now - u.hit < 0.65 || now - u.flare < 0.7) {
@@ -415,7 +416,7 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
       }
       return
     }
-    sputter(u)
+    sputter(u, spin)
     const age = (now - u.hit) / 0.88
     if (age < 1) {
       illuminate(u.obj.position, 56 * (1 - age) ** 3, u.color)
@@ -475,11 +476,40 @@ export function powerEffects(scene, camera, race, plane, others, motion, volume)
   }
   return {
     react,
-    playback(clock, poses) {
+    capture() {
+      return {
+        shots: race.shots.map((s) => ({ ...s })),
+        units: units.map(({ hit, color, damage, flash, flare }) => ({
+          hit,
+          color,
+          damage,
+          flash,
+          flare
+        }))
+      }
+    },
+    playback(clock, poses, effects, next, alpha) {
+      const shots = effects.shots.map((shot) => {
+        const other = next.shots.find((s) => s.source === shot.source && s.target === shot.target)
+        return { ...shot, left: T.MathUtils.lerp(shot.left, other?.left ?? 0, alpha) }
+      })
       light.intensity = 0
+      const cut = clock < now || clock - now > 0.3
+      now = clock
+      for (const u of units) {
+        if (cut) {
+          u.soot.length = u.trail.length = 0
+          u.shot = null
+        }
+        u.hatch.visible = false
+        u.obj.updateMatrixWorld()
+      }
       units.forEach((u, i) => {
-        u.cover(poses[i], clock, 0)
+        Object.assign(u, effects.units[i])
+        u.cover(poses[i], clock, clamp(1 - (clock - u.flash) * 2.35))
         u.jets(poses[i].boost, clock, poses[i].shield)
+        launch(u, shots)
+        splash(u, poses[i].spin)
       })
       puffs.flush()
     },

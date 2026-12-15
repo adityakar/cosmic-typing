@@ -31,6 +31,7 @@ async (page) => {
       if (movies.length) throw Error('Movie requested before Story')
       await t.tap('#story')
       await t.tap('#continueCup')
+      await t.tap('#skipSchool')
       await t.waitForFunction(() => document.querySelector('#movie p')?.textContent.includes('red moon'))
       if (reduced && movies.length) throw Error('Downloaded video with reduced motion')
       if (!reduced && !movies.length) throw Error('Failed to exercise movie fallback')

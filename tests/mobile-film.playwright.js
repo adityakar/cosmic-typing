@@ -41,6 +41,7 @@ async (page) => {
     check(!movies.length, 'startup movie')
     await t.tap('#story')
     await t.tap('#continueCup')
+    await t.tap('#skipSchool')
     await t.waitForSelector('#skipFilm')
     await t.waitForTimeout(3250)
     const early = await t.locator('#movie p').textContent()

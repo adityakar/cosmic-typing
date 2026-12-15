@@ -2,7 +2,9 @@ const notes = [523, 659, 784, 880, 1047, 1175, 1319, 1568]
 // Match the level of each score to the little propeller and typing tones.
 const tracks = { hangar: 0.24, soar: 0.35, sunset: 0.26, aurora: 0.23, midnight: 0.26 }
 const levels = {
-  mist: 0.38,
+  mist: 0.65,
+  press: 0.56,
+  victory: 0.46,
   swell: 0.67,
   crank: 1,
   cough: 0.95,
@@ -55,6 +57,7 @@ export class AudioTrack {
       } catch {}
     }
     this.ctx?.resume().catch(() => {})
+    this.prepareEffect('press')
     for (const name of Object.keys(this.clips)) this.mix(name)
     if (this.replayTrack) this.reprise(this.replayTrack)
     else if (this.track) this.music(this.track)
@@ -95,6 +98,7 @@ export class AudioTrack {
       gain.setValueAtTime(0, at)
       gain.linearRampToValueAtTime(this.volume(name) * 0.9, at + 1.25)
     }
+    if (this.speaker && !this.speaker.paused && !this.speaker.ended) this.followCommentary(true)
   }
 
   endReprise() {
@@ -108,14 +112,63 @@ export class AudioTrack {
     this.replayTrack = null
   }
 
+  fadeScore(incoming) {
+    const gain = this.gains[this.track]?.gain
+    if (!gain) return
+    const now = this.ctx.currentTime
+    gain.cancelScheduledValues(now)
+    gain.setValueAtTime(incoming ? 0 : gain.value, now)
+    gain.linearRampToValueAtTime(incoming ? this.volume(this.track) : 0, now + (incoming ? 0.72 : 0.46))
+  }
+
   music(name) {
     if (this.track !== name) this.stop()
     this.track = name
+    const gain = this.gains[name]?.gain
+    if (gain) {
+      gain.cancelScheduledValues(this.ctx.currentTime)
+      gain.setValueAtTime(this.volume(name), this.ctx.currentTime)
+    }
     if (this.prefs.music) this.play(name, true)
     else this.clips[name]?.pause()
   }
 
+  effects = new Map()
+  playingEffects = new Set()
+  prepareEffect(name) {
+    if (!this.ctx || !this.enabled || !this.prefs.effects || this.effects.has(name)) return
+    this.effects.set(name, null)
+    fetch('/static/sky/' + name + '.mp3')
+      .then((r) => {
+        if (!r.ok) throw Error('Effect unavailable')
+        return r.arrayBuffer()
+      })
+      .then((data) => this.ctx.decodeAudioData(data))
+      .then((buffer) => this.effects.set(name, buffer))
+      .catch(() => this.effects.delete(name))
+  }
+
+  effect(name) {
+    if (!this.enabled || !this.prefs.effects) return
+    const buffer = this.effects.get(name)
+    if (!buffer || !this.ctx) {
+      if (name === 'press' && this.ctx) this.note(2)
+      else this.play(name)
+      return
+    }
+    const node = this.ctx.createBufferSource()
+    const level = this.ctx.createGain()
+    level.gain.value = this.volume(name)
+    node.buffer = buffer
+    node.connect(level).connect(this.ctx.destination)
+    this.playingEffects.add(node)
+    node.onended = () => this.playingEffects.delete(node)
+    node.start()
+  }
+
   prepareEngine() {
+    this.prepareEffect('mist')
+    this.prepareEffect('victory')
     if (!this.enabled || !this.prefs.effects) return
     for (const cue of ['crank', 'cough', 'rev', 'motor'])
       this.clips[cue] ??= new Audio('/static/sky/' + cue + '.mp3')
@@ -185,6 +238,8 @@ export class AudioTrack {
 
   pauseClips() {
     this.endWord()
+    for (const node of this.playingEffects) node.stop()
+    this.playingEffects.clear()
     for (const clip of Object.values(this.clips)) clip.pause()
   }
 
@@ -231,11 +286,38 @@ export class AudioTrack {
     this.pilotReady.set(key, now + 36)
   }
 
+  followCommentary(alreadyPlaying = false) {
+    if (this.replayTrack && this.speaker) {
+      const name = this.replayTrack,
+        voice = this.speaker
+      const fade = (speaking) => {
+        if (this.speaker !== voice || this.replayTrack !== name) return
+        const gain = this.gains[name]?.gain
+        const target = this.volume(name) * (speaking ? 0.38 : 0.9)
+        if (gain) {
+          const now = this.ctx.currentTime
+          gain.cancelScheduledValues(now)
+          gain.setTargetAtTime(target, now, speaking ? 0.06 : 0.35)
+        } else if (this.clips[name]) this.clips[name].volume = target
+      }
+      if (alreadyPlaying) fade(true)
+      else voice.addEventListener('playing', () => fade(true), { once: true })
+      const restore = () => {
+        voice.removeEventListener('ended', restore)
+        voice.removeEventListener('pause', restore)
+        fade(false)
+      }
+      voice.addEventListener('pause', restore)
+      voice.addEventListener('ended', restore)
+    }
+  }
+
   say(line, priority = false) {
     if (this.wordSource) return
     if (priority) this.speaker?.pause()
     if (!this.enabled || !this.prefs.voice || (this.speaker && !this.speaker.paused)) return
     this.speaker = this.play('radio/' + line)
+    this.followCommentary()
     return this.speaker
   }
 
@@ -259,7 +341,16 @@ export class AudioTrack {
     if (this.gains[this.track]) {
       const gain = this.gains[this.track].gain
       gain.setTargetAtTime(
-        this.volume(this.track) * (this.wordSource ? 0.19 : slow ? 0.44 : glide ? 1.21 : 1),
+        this.volume(this.track) *
+          (this.wordSource
+            ? 0.19
+            : this.speaker && !this.speaker.paused
+              ? 0.5
+              : slow
+                ? 0.44
+                : glide
+                  ? 1.21
+                  : 1),
         this.ctx.currentTime,
         0.08
       )

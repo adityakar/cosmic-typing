@@ -24,13 +24,17 @@ test('medals require ordered finishes, retain best placing and award the cup onl
   qualify(cup, 1, 1)
   qualify(cup, 1, 2)
   assert.deepEqual(cup, [3, 1, 2])
+  qualify(cup, 3, 1)
+  assert.equal(cup.length, 3)
+  qualify(cup, 0, 1)
+  qualify(cup, 2, 1)
   qualify(cup, 3, 4)
   assert.equal(chapter(cup), 3)
   const best = [null, null, null, { stars: 3 }]
   assert.ok(!canFly('blaze', best) && !unlocked(4, best))
   qualify(cup, 3, 1)
   qualify(cup, 3, 3)
-  assert.deepEqual(readCup(cup), [3, 1, 2, 1])
+  assert.deepEqual(readCup(cup), [1, 1, 1, 1])
   best[3].cup = cup[3] === 1
   assert.ok(canFly('blaze', best) && unlocked(4, best))
 })

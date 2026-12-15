@@ -60,6 +60,7 @@ async (page) => {
     await t.click('#story')
     check((await t.locator('[data-chapter]:disabled').count()) === 3, 'fresh locks')
     await t.click('#continueCup')
+    await t.click('#skipSchool')
     for (let c = 0; c < 4; c++) {
       await t.waitForSelector('#skipFilm')
       await t.waitForTimeout(420)
@@ -117,13 +118,21 @@ async (page) => {
     await t.waitForSelector('#movie')
     await snap('ceremony')
     await t.click('#skipFilm')
-    await t.waitForSelector('#prix')
+    await t.waitForSelector('#replayStory')
     await snap('champion')
-    await t.getByRole('button', { name: 'Watch ceremony' }).click()
+    check(await t.locator('#promote').isVisible(), 'missing class invitation')
+    check(!(await t.locator('text=Watch ceremony').count()), 'unwanted replay ceremony link')
+    await t.click('#replayStory')
     await t.waitForSelector('#skipFilm')
+    check(
+      (await state()).cup.length === 0 && (await state()).club.cups > 0,
+      'new run should preserve trophy'
+    )
+    await t.click('#skipFilm')
+    await t.click('#startNow')
+    await t.waitForSelector('#target')
     await t.keyboard.press('Escape')
-    await t.waitForSelector('#prix')
-    await t.click('#prix .close')
+    await t.click('#homeBtn')
     await t.click('#mode')
     await t.click('[data-mode=champion]')
     await t.click('#hangar')

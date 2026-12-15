@@ -18,8 +18,10 @@ test('standalone artwork fits the web image budget including the race loading sc
   }
   assert.ok(total(extra) < 175000)
   assert.ok(images.every((f) => fs.statSync(path.join('public', f)).size < 240000))
+  const academy = images.filter((f) => f.endsWith('/academy.webp'))
+  assert.ok(total(academy) < 65000)
   const bytes = images
-    .filter((f) => !story.includes(f) && !extra.includes(f))
+    .filter((f) => !story.includes(f) && !extra.includes(f) && !academy.includes(f))
     .map((f) => fs.statSync(path.join('public', f)).size)
   assert.ok(Math.max(...bytes) < 240000)
   assert.ok(bytes.reduce((a, b) => a + b, 0) < 1100000)

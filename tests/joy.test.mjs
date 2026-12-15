@@ -155,10 +155,11 @@ test('highlights only retain short real samples and are safe on a short flight',
     tape.record(1 / 60, () => ({ ...source }))
   }
   tape.finish()
-  assert.equal(tape.clips.length, 4)
+  assert.equal(tape.clips.length, 3)
   assert.ok(tape.clips.every((c) => c.frames.length <= 65))
   assert.ok(tape.play(0).a.x < 120)
-  assert.equal(tape.play(10).title, 'Touchdown')
+  assert.equal(tape.play(8).title, 'Overtake')
+  assert.equal(tape.play(10), null)
   assert.equal(tape.play(99), null)
 })
 test('a first animation frame delivered before the click timestamp stays in the first clip', () => {
@@ -190,16 +191,20 @@ test('only the first listen is free on the typing clock', () => {
   r.advance(0.5)
   assert.ok(r.realTime - t > 0.49)
 })
-test('every finish ribbon lands flat above the paint on the runway, including in replay', async () => {
-  const { ribbonPose } = await import('../src/sky/confetti.js')
-  for (let i = 0; i < 210; i++) {
-    for (let f = 0; f <= 126; f++) {
-      const { height, flat, across } = ribbonPose(i, f / 60)
-      assert.ok(height >= 0.044 && Math.abs(across) < 9)
-      if (flat) assert.equal(height, 0.045)
-      if (f === 126) assert.ok(flat)
+test('celebration launches only at contact and fireworks stay above the strip', async () => {
+  const { sparkPose, landingShot } = await import('../src/sky/finish.js')
+  for (let style = 0; style < 3; style++) {
+    const view = landingShot(style, 24)
+    assert.ok(Math.abs(view.side) > 4 && view.height > 1)
+    for (let i = 0; i < 180; i++) {
+      for (let f = 0; f < 145; f += 4) {
+        const t = f / 144
+        const pose = sparkPose(i, t, style)
+        if (pose) assert.ok(t >= 0.125 && pose.y > 0 && Number.isFinite(pose.x + pose.z))
+      }
     }
   }
+  assert.equal(new Set([0, 1, 2].map((style) => landingShot(style, 24).side)).size, 3)
 })
 test('boost plumes share the sky volume and release the effect as boost expires', async () => {
   const T = await import('three/webgpu')

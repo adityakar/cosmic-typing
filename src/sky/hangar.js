@@ -1,3 +1,4 @@
+import { trailOptions } from './cup.js'
 import { vec3, mix, step, uv } from 'three/tsl'
 import * as T from 'three/webgpu'
 import { viewport, model, environment, aircraft, release } from './graphics.js'
@@ -80,7 +81,8 @@ function workshop(scene) {
 }
 
 export async function hangar(panel, initial, best, prefs, change) {
-  let { pilot, paint } = initial
+  let { pilot, paint, club } = initial
+  let trail = club.trail
   let viewing = false,
     dead = false,
     revision = 0,
@@ -108,6 +110,7 @@ export async function hangar(panel, initial, best, prefs, change) {
    .join('')}</div>
  <div id="perk"></div><section id="paint"><div class="swatches">${paints.map(({ name, color }, n) => `<button style="--paint:${color}" aria-label="${name}" ${unlocked(n, best) ? '' : 'disabled'}></button>`).join('')}</div>
  <p id="paintName"></p></section>
+ <div class="trailLocker"><strong>Wing trails</strong><div class="trailChoices">${trailOptions.map(({ name, color, at }, i) => `<button aria-label="${name}" data-trail="${i}" style="--trail:${color}" ${club.races < at ? 'disabled' : ''}><i></i>${club.races < at ? at + ' races' : name}</button>`).join('')}</div></div>
  <button class="gold" id="ready">Ready</button></div></div>`
   const root = panel.querySelector('#turntable')
   const tabs = root.querySelectorAll('button'),
@@ -115,6 +118,18 @@ export async function hangar(panel, initial, best, prefs, change) {
     fleet = panel.querySelectorAll('.fleet button')
   const swatches = panel.querySelectorAll('.swatches button')
   const ready = panel.querySelector('#ready')
+  const tracks = panel.querySelectorAll('[data-trail]')
+  const selectTrail = () =>
+    tracks.forEach((el, n) => el.setAttribute('aria-pressed', String(n === trail)))
+  selectTrail()
+  tracks.forEach(
+    (el, i) =>
+      (el.onclick = () => {
+        trail = i
+        selectTrail()
+        change(canFly(pilot, best) ? pilot : initial.pilot, paint, trail)
+      })
+  )
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.1, 85)
   scene.background = new T.Color(0x225989)
@@ -190,7 +205,10 @@ export async function hangar(panel, initial, best, prefs, change) {
       if (canFly(key, best)) b.querySelector('em').textContent = key === pilot ? 'Flying' : 'Select'
       if (key === 'fox') b.querySelector('img').src = '/static/sky/fox-front' + (paint || '') + '.webp'
     })
-    if (allowed) change(pilot, paint)
+    if (allowed) {
+      initial.pilot = pilot
+      change(pilot, paint, trail)
+    }
     fallback.src = '/static/sky/' + pilot + '-front' + (pilot === 'fox' && paint ? paint : '') + '.webp'
     if (!frame) return
     try {

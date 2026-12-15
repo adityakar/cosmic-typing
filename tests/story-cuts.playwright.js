@@ -83,13 +83,22 @@ async (page) => {
         await t.waitForSelector('#movie', { state: 'detached', timeout: 16000 })
       }
       const cues = await t.evaluate(() => window.cues)
+      const framing = width < height
+      for (const [key, at] of [
+        ['respect', framing ? 1.79 : 2.62],
+        ['challenge', framing ? 3.39 : 3.24]
+      ]) {
+        const voice = cues.find((c) => c.key === key)
+        check(voice && Math.abs(voice.time - at) < 0.2, key + ' out of sync')
+      }
       const interruption = cues.find((c) => c.key === 'pip')
       check(
         Math.abs(interruption.time - (width < height ? 7.31 : 7.6)) < 0.18,
         'Pip timing ' + interruption.time
       )
       check(
-        cues.length === 16 && new Set(cues.map((c) => c.key)).size === 16,
+        cues.length === (width < height ? 16 : 17) &&
+          new Set(cues.map((c) => c.key)).size === cues.length,
         'lost or repeated voice ' + JSON.stringify(cues)
       )
       check(

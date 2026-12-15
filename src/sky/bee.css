@@ -383,62 +383,6 @@ dialog #next svg {
   #panel:has(#resume) {
     padding: 12px 22px;
   }
-  #panel:has(#next) {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    width: min(92vw, 770px);
-    gap: 8px 18px;
-    align-items: center;
-    padding: 14px 24px 18px;
-  }
-  #panel:has(#next):not([open]) {
-    display: none;
-  }
-  #panel:has(#next) > :is(.awards, h2, .finalScore, .score, p, #wear) {
-    grid-column: 1;
-  }
-  #panel:has(#next) > :is(.awards, .finalScore, h2, p, button) {
-    margin: 0;
-  }
-  #panel:has(#next) .stars {
-    margin: 0;
-    font-size: 30px;
-  }
-  #panel:has(#next) > .score {
-    padding: 6px 0;
-  }
-  #panel:has(#next) .score b {
-    font-size: 20px;
-  }
-  #panel:has(#next) .score small {
-    font-size: 11px;
-  }
-  #panel:has(#next) .report {
-    grid-column: 2;
-    grid-row: 1/5;
-    margin: 0;
-  }
-  #panel:has(#next) #next {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  #panel:has(#next) #again {
-    grid-column: 2;
-    grid-row: 3;
-  }
-  #panel:has(#next) #homeBtn {
-    grid-column: 2;
-    grid-row: 4;
-  }
-  #panel:has(.report):has(#next) #next {
-    grid-row: 5;
-  }
-  #panel:has(.report):has(#next) #again {
-    grid-row: 6;
-  }
-  #panel:has(.report) .practiceList {
-    max-height: 3.7em;
-  }
 }
 @media (max-height: 490px) and (orientation: landscape) {
   #instructions.bee {

@@ -33,6 +33,7 @@ async (page) => {
     await t.waitForSelector('#welcome', { state: 'detached' })
     await t.tap('#story')
     await t.tap('#continueCup')
+    await t.tap('#skipSchool')
     await t.waitForSelector('#playFilm', { timeout: 2200 })
     check(await t.evaluate(() => !window.lines.length), 'voice started despite blocked autoplay')
     await t.tap('#playFilm')

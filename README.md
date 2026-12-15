@@ -2,19 +2,19 @@
 
 A 3D air race controlled by typing. On a phone, slide the glass arrow to the right to open the game. Desktop also accepts a click, Enter or Space. Choose sound and full screen before opening. The game remembers both choices.
 
-Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Enter or tap the item button to activate a power. Space also works on the first three courses. Escape pauses. Touch screens have an on-screen keyboard.
+Choose a course with the arrow keys, choose a class, and press Enter to fly. Choose 1–5 laps (default 2). Type `launch` during the countdown. The plane takes off automatically on green when the engine is ready. Get all six letters right before green without a mistake for a 1.2-second Perfect Launch boost. Finish late and the other pilots start ahead of you. On the final approach type `land` while the plane is still moving. The finish line locks your position and score. The plane will help with touchdown if you miss the last letters. No need to steer. Use Enter or tap the item button to activate a power. Space also activates an item unless a typed gap is expected. Escape pauses. Touch screens have an on-screen keyboard.
 
 ## Midnight Grand Prix
 
-Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight Circuit opens for one night. Land on each of the three qualifying courses to earn a medal. Every finish counts. Come back with **Continue** or tap a completed chapter to fly it again. Story uses your lap and class settings, with Rookie for Practice. Quick Race offers all four courses independently and keeps your hangar selection.
+Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight Circuit opens for one night. Win all three qualifying races to reach Blaze. Finishing in any place opens the next qualifier. Choose **Go for gold** to retry a missing win. Come back with **Continue** or tap a completed chapter to fly it again. Story uses your lap and class settings, with Rookie for Practice. Quick Race offers all four courses independently and keeps your hangar selection.
 
-On Midnight Circuit type a space between words. Use Enter or tap your item to activate it. The move itself works even with an item in the slot. Try `full speed` for a boost, `hold tight` for a shield and `barrel roll` to dodge. The final lap mixes in radio spelling. Win the Story final to unlock Blaze, Thunderbolt, Solar Gold paint for Kit and the Champion class. Champion uses the toughest spelling pack. A rematch keeps your medals.
+On Midnight Circuit type a space between words. Use Enter or tap your item to activate it at any time. Space types the gap, with a short grace period for double taps. The move itself works even with an item in the slot. Try `full speed` for a boost, `hold tight` for a shield and `barrel roll` to dodge. The final lap mixes in radio spelling. Win the Story final to unlock Blaze, Thunderbolt, Solar Gold paint for Kit and the Champion class. Champion uses the toughest spelling pack. A rematch keeps your medals. Replay Story starts a new run while keeping the trophy and permanent unlocks.
 
 Choose **Skip** or press Escape at any point. Each scene loads one movie, with a separate portrait cut for phones held upright. Turning the screen keeps the current shot playing and selects the new framing on the next cut. If the browser blocks autoplay, tap **Play video**. Reduced motion, data saving and unavailable video use illustrated captions. Music, effects, dialogue and spelling prompts are local files.
 
 ## Flight School
 
-On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise Boost and Shield in either order, then glide past a waterfall after `cloud`, collect a mystery box and use your Star Rocket for a cinematic spinout before earning Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
+On first visit, a gold **Flight School** button and a **Start here** tag point to the lesson. On first play, choose a coached flight or skip straight to the selected race. Graduating from the Story invitation takes you back to the championship. The wing badge on Home opens Flight School again. Fly one assisted lap with Kit, type launch and land, practise Boost and Shield in either order, then glide past a waterfall after `cloud`, collect a mystery box and use your Star Rocket for a cinematic spinout before earning Junior Pilot Wings. Lessons never change race records. Loading tips rotate on each normal flight. Start now skips the wait as soon as the world is ready.
 
 ## The race
 
@@ -39,6 +39,8 @@ Listen for the rocket warning. Use a shield before the countdown ends. Once each
 
 ## Courses and rewards
 
+Finish 3, 6 and 12 competitive races to unlock Solar flare, Mint comet and Supernova wing trails in the Hangar. Three consecutive Quick Race wins in the same class or winning the Story cup earns an invitation to the next available class. Nothing changes without the player's choice. Ordinary typing words draw from shuffled pools, and the current decks persist alongside the flight records. Repeated course moves and coaching prompts are intentional.
+
 | Flight | Course | Finish reward |
 | --- | --- | --- |
 | Breezy Isles | Coastal bridges, floating windmills and short words | Lagoon Blue paint |
@@ -48,9 +50,9 @@ Listen for the rocket warning. Use a shield before the countdown ends. Once each
 
 Choose **Hangar** on the home screen to see your fleet. Drag to rotate the model and switch between aircraft and pilot. You can preview every pilot. Kit recovers faster after stalls, Pip gets longer boosts, Luna recovers faster from a spin and Blaze gets an extra second on a perfect launch.
 
-The gear opens instructions, audio controls, graphics, reduced motion and keyboard options. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
+The gear opens instructions, audio controls, graphics, reduced motion, keyboard options and touch vibration where supported. Full screen depends on browser permission. On iPhone use Safari’s Share menu, Add to Home Screen and Open as Web App.
 
-Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses, runway prompts, glides, choice screens, rescue time and the initial wait for a pronunciation. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. Replay shows selected moments from the actual flight and keeps the course music playing through results. Short runs of aircraft positions and orientations stay in memory only until leaving the results. Reduced motion or disabling cinematic shots turns replays off. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
+Scores are tracked by lap count. Records and preferences are local to each browser. Speed uses five correct letters per word and excludes pauses, runway prompts, glides, choice screens, rescue time and the initial wait for a pronunciation. It uses real time during the optional slow-motion spinout shots. Turn off Cinematic spinouts or use Reduce motion in Settings to disable them. Replay prioritises passes, attacks, blocks and spinouts. Results music dips during commentary and returns smoothly afterwards. Short runs of aircraft positions and orientations stay in memory only until leaving the results. Reduced motion or disabling cinematic shots turns replays off. No typed data is sent to a server. Earlier cosmetic unlocks carry over. Race records start fresh.
 
 ## Aurora Peaks Spelling Bee
 
@@ -81,6 +83,8 @@ playwright-cli -s=sky-test run-code --filename=tests/films.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/mobile-film.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/film-recovery.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/story-cuts.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/club.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/club-rewards.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/midnight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/sky.playwright.js
 playwright-cli -s=sky-test close

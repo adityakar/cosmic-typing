@@ -196,10 +196,13 @@ export function instruments(game, race, keys, pilot, send, use, help, choose) {
           '</b><span><strong>READY!</strong>' +
           items[held].name +
           '<small>' +
-          (keys ? 'Tap to use' : race.id === 3 ? 'Press Enter' : 'Press Space') +
+          (keys ? 'Tap to use' : race.id === 3 ? 'Space / Enter' : 'Press Space') +
           '</small></span>'
         : ''
     }
+    if (held && race.id === 3 && !keys)
+      item.querySelector('small').textContent =
+        race.actionFor(' ') === 'type' ? 'Press Enter' : 'Space / Enter'
     item.disabled = !held || !!race.recovering
     if (!held) {
       const status = race.shield ? 'Shield on' : race.boost ? 'Boost!' : 'No item'

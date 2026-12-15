@@ -1,5 +1,5 @@
 import { ShotClock } from './film-clock.js'
-import { chapter } from './cup.js'
+import { chapter, canEnter, wins } from './cup.js'
 import { routes } from './flight.js'
 import { classes } from './race.js'
 import { icon } from './icons.js'
@@ -37,7 +37,7 @@ const scenes = [
       'grid',
       7.2,
       [
-        [0, 'medals', 'Coach', 'Finish three races, earn three medals, and you’re in!'],
+        [0, 'medals', 'Coach', 'Win all three races, earn three gold medals, and you’re in!'],
         [4, 'readygo', 'Pip', 'Last one to the islands is a rusty toaster!']
       ]
     ]
@@ -62,26 +62,28 @@ const scenes = [
       'reveal',
       7,
       [
-        [0, 'crown', 'Coach', 'All three medals! Look up, Kit!'],
-        [3.4, 'challenge', 'Blaze', 'You made it, Kit. Race you to the finish!']
+        [0, 'crown', 'Coach', 'Three golds! Look up, Kit!'],
+        [3.24, 'challenge', 'Blaze', 'You made it, Kit. Race you to the finish!', 3.39]
       ]
     ]
   ],
   [
     [
       'cup',
-      11,
+      11.9,
       [
         [0, 'fox-win', 'Kit', 'We did it, Pip!'],
-        [1.65, 'respect', 'Blaze', 'You know what, kid? That was some seriously good flying.'],
-        [5.45, 'pip-win', 'Pip', 'Probability of winning… one hundred percent!'],
-        [8.95, 'luna-win', 'Luna', 'Oh, Pip!']
+        // Only the wide cut shows Blaze laughing before he leans over.
+        [1.47, 'laugh', 'Blaze', 'Ha ha!', null],
+        [2.62, 'respect', 'Blaze', 'You know what, kid? That was some seriously good flying.', 1.79],
+        [6.32, 'pip-win', 'Pip', 'Probability of winning… one hundred percent!'],
+        [9.69, 'luna-win', 'Luna', 'Oh, Pip!']
       ]
     ]
   ]
 ]
 export const storyMode = (prefs) => (prefs.mode === 'practice' ? 'rookie' : prefs.mode)
-export function grandPrix(cup, prefs, begin, ceremony) {
+export function grandPrix(cup, prefs, begin, replay) {
   const hub = document.createElement('dialog')
   hub.id = 'prix'
   const next = chapter(cup),
@@ -90,20 +92,20 @@ export function grandPrix(cup, prefs, begin, ceremony) {
   hub.innerHTML = `<button class="round close" aria-label="Home">${icon('close')}</button>
     <header><small>SKY SPRINT</small>
     <h2 id="prixTitle">Midnight Grand Prix</h2>
-    <p>${won ? 'Cup won! Blaze is waiting in your hangar.' : next === 3 ? 'Three medals! Beat Blaze to win the cup.' : 'Fly as Kit. Finish three races to challenge Blaze.'}</p></header>
+    <p>${won ? 'Cup won! Blaze is waiting in your hangar.' : next === 3 ? 'Three golds! Beat Blaze to win the cup.' : cup.length >= 3 ? 'Win the remaining golds to challenge Blaze.' : 'Fly as Kit. Win all three races to challenge Blaze.'}</p></header>
     <div class="chapters">${routes
       .map(
         (
           { art, name },
           i
-        ) => `<button data-chapter="${i}" ${i > next ? 'disabled' : ''} style="--picture:url(/static/sky/${art}-card.webp)">
-      <i class="medallion ${cup[i] && (i < 3 || won) ? 'earned' : ''}">${i < 3 ? i + 1 : icon('star')}</i>
+        ) => `<button data-chapter="${i}" ${!canEnter(cup, i) ? 'disabled' : ''} style="--picture:url(/static/sky/${art}-card.webp)">
+      <i class="medallion ${cup[i] === 1 ? 'earned' : ''}">${i < 3 ? i + 1 : icon('star')}</i>
       <span><small>${titles[i]}</small>${name}</span>
-      <b>${i > next ? 'Locked' : cup[i] ? 'Best · ' + places[cup[i]] : 'Fly'}</b></button>`
+      <b>${!canEnter(cup, i) ? (i === 3 ? '3 golds' : 'Locked') : cup[i] === 1 ? '★ Gold' : cup[i] ? 'Best · ' + places[cup[i]] : 'Fly'}</b></button>`
       )
       .join('')}</div>
-      <footer>${classes[storyMode(prefs)].name} · ${prefs.laps} lap${prefs.laps > 1 ? 's' : ''} · ${Math.min(cup.length, 3)}/3 medals</footer>
-      <button id="continueCup" class="gold">${won ? 'Race Blaze again' : cup.length === 4 ? 'Rematch' : next ? 'Continue' : 'Start story'} →</button>`
+      <footer>${classes[storyMode(prefs)].name} · ${prefs.laps} lap${prefs.laps > 1 ? 's' : ''} · ${wins(cup)}/3 golds</footer>
+      <button id="continueCup" class="gold">${won ? 'Race Blaze again' : next < 3 && cup.length >= 3 ? 'Go for gold · ' + routes[next].name : cup.length === 4 ? 'Rematch' : next ? 'Continue' : 'Start story'} →</button>`
   document.body.append(hub)
   hub.onclose = () => hub.remove()
   hub.querySelector('.close').onclick = () => hub.close()
@@ -114,14 +116,14 @@ export function grandPrix(cup, prefs, begin, ceremony) {
   hub.querySelectorAll('[data-chapter]').forEach((b, i) => (b.onclick = () => fly(i)))
   hub.querySelector('#continueCup').onclick = () => fly(next)
   if (won) {
-    const watch = document.createElement('button')
-    watch.className = 'blue'
-    watch.textContent = 'Watch ceremony'
-    watch.onclick = () => {
+    const reset = document.createElement('button')
+    reset.className = 'blue'
+    reset.textContent = 'Replay Story'
+    reset.onclick = () => {
       hub.close()
-      ceremony()
+      replay()
     }
-    hub.append(watch)
+    hub.append(reset)
   }
   hub.showModal()
   hub.querySelector('#continueCup').focus({ preventScroll: true })
@@ -171,15 +173,28 @@ export function shortFilm(index, audio, prefs, done) {
     pausedLine = null
   }
 
-  function finish() {
-    if (!dialog.open) return
+  let fading = false
+  function finish(natural = false) {
+    if (!dialog.open || dialog.classList.contains('departing')) return
     cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange', visibility)
     endShot()
-    release()
-    dialog.close()
-    dialog.remove()
-    done()
+    function close() {
+      release()
+      dialog.close()
+      dialog.remove()
+    }
+    if (natural === true && prefs.motion && index !== 4) {
+      // Keep the decoded final frame in the top layer while launch()
+      // paints the matching briefing. No screenshot or extra canvas.
+      dialog.classList.add('departing')
+      dialog.inert = true
+      done(true)
+      setTimeout(close, 600)
+    } else {
+      close()
+      done(false)
+    }
   }
 
   function play(current) {
@@ -206,7 +221,9 @@ export function shortFilm(index, audio, prefs, done) {
     cue = 0
     pausedLine = null
     lines = portrait
-      ? script.map(([at, key, who, words, tallAt]) => [tallAt ?? at, key, who, words])
+      ? script
+          .filter((entry) => entry[4] !== null)
+          .map(([at, key, who, words, tallAt]) => [tallAt ?? at, key, who, words])
       : script
     dialog.classList.toggle('portraitFilm', portrait)
     photo.dataset.shot = name
@@ -294,8 +311,12 @@ export function shortFilm(index, audio, prefs, done) {
         preview.fetchPriority = 'low'
         preview.src = path(next[0], matchMedia('(orientation: portrait)').matches) + '.webp'
       }
+      if (!next && index !== 4 && !fading && clock.elapsed >= clips[shot][1] - 0.48) {
+        fading = true
+        audio.fadeScore(false)
+      }
       if (clock.elapsed >= clips[shot][1]) {
-        if (!next) return finish()
+        if (!next) return finish(true)
         endShot()
         shot++
         show()

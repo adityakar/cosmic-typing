@@ -427,3 +427,32 @@
     bottom: 5%;
   }
 }
+
+#movie.departing {
+  pointer-events: none;
+  animation: turnPage 0.56s cubic-bezier(0.45, 0, 0.42, 1) both;
+}
+#movie.departing::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#movie.departing button {
+  visibility: hidden;
+}
+#movie.departing .dialogue {
+  animation: turnPage 0.18s ease-out both;
+}
+@keyframes turnPage {
+  to {
+    opacity: 0;
+  }
+}
+#loading.handoff .departure {
+  animation: briefingUp 0.55s 0.16s ease-out backwards;
+}
+@keyframes briefingUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
