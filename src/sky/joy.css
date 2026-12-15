@@ -358,6 +358,7 @@ button.ticket:enabled:hover {
   color: white;
 }
 #replayStrip strong {
+  position: relative;
   border-left: 0.23em solid #ffd328;
   padding: 0.35em 0.6em;
   background: linear-gradient(90deg, #061843ed, transparent);
@@ -366,13 +367,31 @@ button.ticket:enabled:hover {
 }
 #replayStrip strong:before {
   display: block;
-  content: '▶ FLIGHT REPLAY';
+  content: 'FLIGHT REPLAY';
+  padding-left: 1.35em;
   font:
     900 0.5em Nunito,
     sans-serif;
   letter-spacing: 0.16em;
   color: #ffdb44;
 }
+/* Both triangles use the club colours without loading a symbol font. */
+#replayStrip strong::after,
+#watch::before {
+  content: '';
+  display: inline-block;
+  border-block: 0.36em solid transparent;
+  border-left: 0.55em solid currentColor;
+  margin-right: 0.32em;
+}
+#replayStrip strong::after {
+  position: absolute;
+  color: #ffdb44;
+  font-size: 0.5em;
+  top: 1em;
+  left: 1.2em;
+}
+
 @media (max-width: 640px), (max-height: 760px) {
   #watch {
     font-size: 12px;

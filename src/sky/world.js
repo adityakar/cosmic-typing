@@ -1,4 +1,4 @@
-import { fireworks, landingShot } from './finish.js'
+import { fireworks, landingShot, celebrationProgress, joinApproach } from './finish.js'
 import { lensSpray } from './spray.js'
 import { FlightTape } from './tape.js'
 import { pickup } from './collectible.js'
@@ -154,13 +154,21 @@ export async function createWorld(
     passing = -4,
     rollStart = -5,
     bank = 0,
+    climb = 0,
     side = 0,
     miss = -2,
     discharge = -5
   let waveAt = -4,
     waveKind,
     rotor = 0
+  let approach, approachAt, finishAt
   function react(name, value) {
+    if (motion && name === 'approach') {
+      approachAt = time
+      approach = joinApproach(camera, plane)
+    }
+    if (name === 'finish') finishAt = time
+
     fx.react(name, value)
     if (name === 'takeoff') tape?.mark('Lift-off')
     if (name === 'impact' && value.target !== pilot) {
@@ -217,20 +225,16 @@ export async function createWorld(
       approaching = race.phase === 'approach',
       landing = race.phase === 'landing',
       rolling = race.phase === 'rollout'
-    const runway = starting
-      ? -22.48
-      : landing
-        ? race.length + 16 * race.approachTime
-        : rolling
-          ? race.length + 16 * race.approachTime + 24 * race.rollout * (2 - race.rollout)
-          : race.distance
+    const rollPhase = rolling ? race.rollProgress : 0
+    const progress = celebrationProgress(rollPhase, finishAt === undefined ? 0 : time - finishAt)
     if (rolling && !rolled) {
       contactHeight = priorHeight
       rolled = true
     }
-    const d =
-        starting || landing || rolling
-          ? runway
+    const d = starting
+        ? -22.48
+        : approaching || landing || rolling
+          ? race.runwayDistance
           : race.distance - 22.48 * (1 - smooth(race.distance / 34)),
       aspect = camera.aspect
     const scale = Math.min(1, aspect * 1.16)
@@ -243,7 +247,7 @@ export async function createWorld(
     let height = starting
       ? base
       : rolling
-        ? T.MathUtils.lerp(contactHeight, base, smooth(race.rollout / 0.125))
+        ? T.MathUtils.lerp(contactHeight, base, smooth(rollPhase / 0.125))
         : T.MathUtils.lerp(base, altitude, smooth(d / 32))
     if (approaching || landing)
       height = T.MathUtils.lerp(altitude, base + 0.63, smooth((d - race.length + 64) / 66))
@@ -258,17 +262,20 @@ export async function createWorld(
       5,
       simDt
     )
+    climb = approaching ? T.MathUtils.damp(climb, 0, 9, simDt) : race.vertical
     plane.scale.setScalar(4.1 * heroScale)
     plane.position.copy(path.at(d, side, height))
     orient(
       plane,
       d,
       roll + (motion ? bank + wobble * 0.17 : bank * 0.42),
-      starting || rolling ? 0 : landing ? -0.09 : 0.09 + race.vertical * 0.28
+      starting || rolling || landing
+        ? 0
+        : (0.09 + climb * 0.28) * (approaching ? smooth((race.length - d) / 18) : 1)
     )
     if (nearStrip) plane.position.y = Math.max(plane.position.y, here.y + base)
     if (rolling && race.rollout >= 0.125 && motion)
-      fx.contact(race.rollout, wheels[pilot].contact, here.y + groundHeight)
+      fx.contact(rollPhase, wheels[pilot].contact, here.y + groundHeight)
     const crank = starting ? [0, 0.045, 0.095, 0.14, 0.26, 0.36, 0.64][race.offset] : 0
     if (motion && crank) {
       plane.rotation.z += Math.sin(time * 68) * crank * 0.012
@@ -340,9 +347,9 @@ export async function createWorld(
 
     if (motion && (approaching || landing || rolling) && d > race.length - 12) {
       const pastLine = d - race.length
-      const shot = landingShot(style, pastLine)
+      const shot = landingShot(style, pastLine, progress)
       follow.lerp(path.at(d + shot.along, shot.side, height + shot.height), smooth((pastLine + 12) / 12))
-      target.lerp(plane.position, smooth((pastLine + 7) / 14))
+      target.lerp(plane.position, smooth((pastLine + 10) / 20))
     }
     camera.position.copy(follow)
     if (takeoff > 0) {
@@ -359,6 +366,7 @@ export async function createWorld(
     camera.updateProjectionMatrix()
     camera.lookAt(target)
     if (motion) camera.rotateZ(bank * 0.24)
+    if (approach && !approach(time - approachAt)) approach = null
     sky.draw(motion ? time : 0, frame.quality, flyers)
     course(motion ? time : 0, d, frame.quality)
     arena?.(motion ? time : 0, d, frame.quality)
@@ -370,7 +378,7 @@ export async function createWorld(
       time - discharge < 1.45
     )
     lens?.(time - crossing, frame.quality, warm)
-    if (motion && rolling) celebrate(race.rollout, path, race.approachTime)
+    if (motion && rolling) celebrate(progress, path, race.approachTime)
     if (motion && !takeoff)
       trails.forEach((update) => update(plane, simDt, speed, race.streak >= 3 || boost, time))
     box(race, d, path, camera, time, motion)
@@ -447,12 +455,12 @@ export async function createWorld(
     }
     if (shift)
       camera.setViewOffset(
-        root.clientWidth,
-        root.clientHeight,
-        root.clientWidth * shift,
+        renderer.domElement.width,
+        renderer.domElement.height,
+        renderer.domElement.width * shift,
         0,
-        root.clientWidth,
-        root.clientHeight
+        renderer.domElement.width,
+        renderer.domElement.height
       )
     camera.updateProjectionMatrix()
     sky.draw(clock, frame.quality, flyers)

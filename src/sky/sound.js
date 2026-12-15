@@ -40,6 +40,8 @@ const levels = {
 export class AudioTrack {
   clips = {}
   gains = {}
+  engineLevels = {}
+  fadeUntil = 0
   track = ''
   enabled = false
 
@@ -76,6 +78,7 @@ export class AudioTrack {
       }
     }
     const gain = this.gains[name]
+    delete this.engineLevels[name]
     if (gain) gain.gain.value = this.volume(name)
     else clip.volume = this.volume(name)
   }
@@ -119,12 +122,15 @@ export class AudioTrack {
     const now = this.ctx.currentTime
     gain.cancelScheduledValues(now)
     gain.setValueAtTime(incoming ? 0 : gain.value, now)
-    gain.linearRampToValueAtTime(incoming ? this.volume(this.track) : 0, now + (incoming ? 0.72 : 0.46))
+    delete this.engineLevels[this.track]
+    this.fadeUntil = now + (incoming ? 0.72 : 0.46)
+    gain.linearRampToValueAtTime(incoming ? this.volume(this.track) : 0, this.fadeUntil)
   }
 
   music(name) {
     if (this.track !== name) this.stop()
     this.track = name
+    this.fadeUntil = 0
     const gain = this.gains[name]?.gain
     if (gain) {
       gain.cancelScheduledValues(this.ctx.currentTime)
@@ -172,6 +178,9 @@ export class AudioTrack {
     this.prepareEffect('mystery')
     this.prepareEffect('ready')
     this.prepareEffect('victory')
+    this.prepareEffect('touchdown')
+    this.prepareEffect('win')
+    this.prepareLines(['landing', 'finish'])
     if (!this.enabled || !this.prefs.effects) return
     for (const cue of ['crank', 'cough', 'rev', 'motor'])
       this.clips[cue] ??= new Audio('/static/sky/' + cue + '.mp3')
@@ -334,6 +343,17 @@ export class AudioTrack {
     return clip
   }
 
+  // Each target keeps easing on the audio clock until the mix changes.
+  setEngineLevel(name, weight, ramp) {
+    const gain = this.gains[name]?.gain
+    if (!gain) return
+    if (name === this.track && this.ctx.currentTime < this.fadeUntil) return
+    const target = this.volume(name) * weight
+    if (this.engineLevels[name] === target) return
+    this.engineLevels[name] = target
+    gain.setTargetAtTime(target, this.ctx.currentTime, ramp)
+  }
+
   engine({ speed, warning, boost, highlight: slow, phase, ready, countdown, glide }) {
     const onGrid = phase === 'launch'
     if (this.enabled && (!onGrid || ready) && (!this.clips.motor || this.clips.motor.paused))
@@ -341,38 +361,21 @@ export class AudioTrack {
     if (this.enabled && boost && (!this.clips.afterburn || this.clips.afterburn.paused))
       this.play('afterburn', true)
     if (!boost) this.clips.afterburn?.pause()
-    if (this.gains[this.track]) {
-      const gain = this.gains[this.track].gain
-      gain.setTargetAtTime(
-        this.volume(this.track) *
-          (this.wordSource
-            ? 0.19
-            : this.speaker && !this.speaker.paused
-              ? 0.5
-              : slow
-                ? 0.44
-                : glide
-                  ? 1.21
-                  : 1),
-        this.ctx.currentTime,
-        0.08
-      )
-    }
-    if (this.gains.afterburn)
-      this.gains.afterburn.gain.setTargetAtTime(
-        this.volume('afterburn') * (this.wordSource ? 0.2 : 1),
-        this.ctx.currentTime,
-        0.04
-      )
+    const score = this.wordSource
+      ? 0.19
+      : this.speaker && !this.speaker.paused
+        ? 0.5
+        : slow
+          ? 0.44
+          : glide
+            ? 1.21
+            : 1
+    this.setEngineLevel(this.track, score, 0.08)
+    this.setEngineLevel('afterburn', this.wordSource ? 0.2 : 1, 0.04)
     const clip = this.clips.motor
     if (!clip || clip.paused) return
-    if (this.gains.motor)
-      this.gains.motor.gain.setTargetAtTime(
-        this.volume('motor') * (this.wordSource ? 0.3 : 1),
-        this.ctx.currentTime,
-        0.06
-      )
-    clip.preservesPitch = false
+    this.setEngineLevel('motor', this.wordSource ? 0.3 : 1, 0.06)
+    if (clip.preservesPitch) clip.preservesPitch = false
     const pitch = onGrid
       ? 0.83 + 0.28 * Math.max(0, 1 - countdown / 3)
       : slow

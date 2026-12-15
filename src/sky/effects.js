@@ -98,7 +98,8 @@ export function trail(scene, side, wing, style) {
       vertexColors: true,
       transparent: true,
       depthWrite: false,
-      side: T.DoubleSide
+      side: T.DoubleSide,
+      forceSinglePass: true
     })
   )
   ribbon.frustumCulled = false

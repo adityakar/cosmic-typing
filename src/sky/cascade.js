@@ -114,6 +114,7 @@ export function cascades(scene, path, volume, night, land) {
           vertexColors: true,
           transparent: true,
           opacity: 0.35,
+          forceSinglePass: true,
           side: T.DoubleSide,
           depthWrite: false,
           blending: T.AdditiveBlending

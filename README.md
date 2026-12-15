@@ -86,6 +86,8 @@ playwright-cli -s=sky-test run-code --filename=tests/story-cuts.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/pickups.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/waterfall.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/first-lap.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/circuits.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/finish-recovery.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/club.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/club-rewards.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/midnight.playwright.js
@@ -95,6 +97,8 @@ playwright-cli -s=bee-test open http://localhost:5173/
 playwright-cli -s=bee-test run-code --filename=tests/bee.playwright.js
 playwright-cli -s=bee-test close
 ```
+
+Run the frame checks one at a time in Chrome. The first-lap check repeats the opening half of Breezy Isles and Midnight Circuit. The circuits check flies a full lap of each course in real time with keyboard events and audio, then samples the first replay shot. It tracks camera rotation as well as frame intervals so a stalled pan is visible even when the renderer keeps drawing.
 
 - `npm run build` creates the Cloudflare Pages build in `dist/`.
 - `npm run build:aws` also creates the static build in `dist-aws/`.

@@ -4,6 +4,8 @@ import { SpellingBee } from './spelling.js'
 import { pilots } from './flight.js'
 
 export const LAP = 960
+export const ROLL_SECONDS = 2.4
+const rollLength = 24
 
 export const classes = {
   practice: { name: 'Practice', pace: 10, idle: Infinity, speed: 0.65, glide: 2, pick: 8 },
@@ -163,6 +165,8 @@ export class Race {
     this.realTime = 0
     this.approachTime = 0
     this.rollout = 0
+    this.rollSpeed = 16
+    this.lineRemainder = 0
     this.highlights = 0
     this.lastCut = -40
     this.highlight = null
@@ -220,6 +224,25 @@ export class Race {
     this.emit('takeoff')
     if (this.school) this.emit('coach', 'thrust')
     this.next()
+  }
+
+  // Hermite curve with the actual incoming velocity and zero exit velocity.
+  // The gameplay clock and the length of the landing strip stay unchanged.
+  rollDistanceAt(t) {
+    return this.rollSpeed * ROLL_SECONDS * t * (1 - t) ** 2 + rollLength * t * t * (3 - 2 * t)
+  }
+
+  // Present the fraction of a physics step already elapsed. Without it a
+  // 120 Hz camera shows every other pose twice during the fastest pan.
+  get rollProgress() {
+    return Math.min(1, this.rollout + (this.accumulator + this.lineRemainder) / ROLL_SECONDS)
+  }
+  get runwayDistance() {
+    if (this.phase === 'approach') return this.distance + this.accumulator * this.speed
+    const line = this.length + 16 * this.approachTime
+    return this.phase === 'landing'
+      ? line + 16 * (this.lineRemainder + this.accumulator)
+      : line + this.rollDistanceAt(this.rollProgress)
   }
 
   get active() {
@@ -646,9 +669,11 @@ export class Race {
         if (this.approachTime >= 1.25) this.phase = 'rollout'
       } else if (this.phase === 'rollout') {
         const before = this.rollout
-        this.rollout = Math.min(1, this.rollout + step / 2.4)
+        this.rollout += step / ROLL_SECONDS
+        if (this.rollout > 1 - 1e-9) this.rollout = 1
         if (before < 0.125 && this.rollout >= 0.125) this.emit('touchdown')
-        this.speed = 18 * (1 - this.rollout)
+        const t = this.rollout
+        this.speed = (1 - t) * (this.rollSpeed * (1 - 3 * t) + (6 * rollLength * t) / ROLL_SECONDS)
         if (this.rollout >= 1) {
           this.done = true
           this.emit('finish')
@@ -773,7 +798,8 @@ export class Race {
     if (this.distance < curtain && this.distance + this.speed * step >= curtain) this.emit('mist')
     // Reserve the home straight for the student's own launch, even after a long wait.
     if (this.lessonPending && this.distance >= this.length - 245) this.length += LAP
-    this.distance = Math.min(this.length, this.distance + this.speed * step)
+    const nextDistance = this.distance + this.speed * step
+    this.distance = Math.min(this.length, nextDistance)
     if (this.lap !== previous) this.emit('lap')
     // Give hesitant spellers time to complete a word before changing to the
     // landing prompt. Never take the plane past the threshold without a prompt.
@@ -806,6 +832,8 @@ export class Race {
           (a, b) => b.distance - a.distance || (a.finishTime ?? this.time) - (b.finishTime ?? this.time)
         )
         .map((x) => x.key)
+      this.lineRemainder = this.speed > 0 ? (nextDistance - this.length) / this.speed : 0
+      this.rollSpeed = this.ready ? bound(this.speed, 16, 29) : 16
       this.phase = this.ready ? 'rollout' : 'landing'
       this.emit('line')
     }

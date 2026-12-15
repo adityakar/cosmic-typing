@@ -1,9 +1,31 @@
 import * as T from 'three/webgpu'
+import { ROLL_SECONDS } from './race.js'
 
-export function landingShot(style, distance) {
-  const x = T.MathUtils.smoothstep(distance, -12, 28)
+// The race clock has stopped, but the last sparks and camera still move
+// until the results card comes in. Never extend the plane's braking curve.
+export function celebrationProgress(rollout, elapsed) {
+  return rollout + elapsed / ROLL_SECONDS
+}
+
+// A last-second glide or close-up can end as the landing prompt appears.
+// Keep the outgoing view relative to the plane while it flies on.
+export function joinApproach(camera, plane) {
+  const offset = camera.position.clone().sub(plane.position)
+  const orientation = camera.quaternion.clone()
+  const from = new T.Vector3()
+  return (elapsed) => {
+    const weight = 1 - T.MathUtils.smoothstep(elapsed, 0, 0.55)
+    camera.position.lerp(from.copy(plane.position).add(offset), weight)
+    camera.quaternion.slerp(orientation, weight)
+    return weight > 0
+  }
+}
+
+export function landingShot(style, distance, progress = 0) {
+  const x = T.MathUtils.smoothstep(distance, -12, 35)
   const sign = style === 1 ? -1 : 1
-  const angle = [1.94, 1.58, 2.37][style] * x
+  const tail = T.MathUtils.smoothstep(progress, 0.4, 1.32)
+  const angle = [1.94, 1.58, 2.37][style] * x + 0.2 * tail
   return {
     side: sign * [8, 9.5, 10][style] * Math.sin(angle),
     along: -9.6 * Math.cos(angle),
@@ -28,7 +50,7 @@ const directions = Array.from({ length: 3 }, (_, style) =>
 )
 export function sparkPose(i, progress, style, lag = 0, out = {}) {
   const burst = Math.floor(i / 48)
-  const t = (progress - 0.125) * 2.4 - burst * 0.39 - lag
+  const t = (progress - 0.125) * ROLL_SECONDS - burst * 0.39 - lag
   if (t < 0 || t > 1.3) return null
   const dir = directions[style][i]
   const radius = (1 - Math.exp(-t * 3.1)) * dir.radius

@@ -704,7 +704,7 @@ function react() {
         audio.say('landing', true)
         break
       case 'touchdown':
-        audio.play('touchdown')
+        audio.effect('touchdown')
         if (flight.school || flight.practice || flight.place === 1) audio.effect('victory')
         break
       case 'highlight':
@@ -836,7 +836,15 @@ function highlights(full, after) {
   const start = performance.now()
   function update(now) {
     if (flight !== current) return
-    const title = world?.playback((now - start) / 1000, full ? 0 : 0.21)
+    let title
+    try {
+      title = world?.playback?.(Math.max(0, now - start) / 1000, full ? 0 : 0.21)
+    } catch (error) {
+      // A lost graphics context must not trap a pilot in the replay.
+      console.warn('Replay interrupted', error)
+      if (world) world.playback = null
+      $('watch')?.remove()
+    }
     if (!title) {
       end()
       return
@@ -844,7 +852,10 @@ function highlights(full, after) {
     if (strip.firstChild.textContent !== title) strip.firstChild.textContent = title
     frame = requestAnimationFrame(update)
   }
-  frame = requestAnimationFrame(update)
+  // Automatic results already run inside a frame. Draw the first shot now
+  // so opening the card doesn't hold the last runway frame for another tick.
+  if (full) frame = requestAnimationFrame(update)
+  else update(start)
 }
 function cleanup() {
   resetReplay()
@@ -897,6 +908,7 @@ function resume() {
     audio.say(flight.held + (prefs.keys ? 'tap' : 'key'), true)
   document.activeElement?.blur()
 }
+const scoreFormat = new Intl.NumberFormat('en')
 function storeFinish() {
   club.landings++
   if (flight.school) return
@@ -938,6 +950,8 @@ function reportCard(bee) {
 }
 
 function finish() {
+  let shown = false,
+    fallback
   audio.stop()
   const current = flight
   const winner = story && !flight.school && id === 3 && flight.place === 1
@@ -952,7 +966,7 @@ function finish() {
     })
     return
   }
-  audio.play('win')
+  audio.effect('win')
   resumeScore()
   if (flight.school) {
     prefs.wings = true
@@ -969,18 +983,30 @@ function finish() {
     panel.showModal()
     return
   }
-  let last = performance.now()
+  const start = performance.now()
+  let last = start
   function celebrate(now) {
     if (flight !== current || panel.open) return
-    world?.draw((now - last) / 1000)
+    if (now - start >= 650) return showStats()
+    try {
+      world?.draw(Math.max(0, now - last) / 1000)
+    } catch (error) {
+      console.warn('Celebration interrupted', error)
+      return showStats()
+    }
     last = now
     frame = requestAnimationFrame(celebrate)
   }
-  if (prefs.motion) frame = requestAnimationFrame(celebrate)
-  setTimeout(showStats, prefs.motion ? 650 : 300)
+  if (prefs.motion) {
+    frame = requestAnimationFrame(celebrate)
+    // A background tab can suspend animation frames during the final pan.
+    fallback = setTimeout(showStats, 1000)
+  } else setTimeout(showStats, 300)
 
   function showStats() {
-    if (flight !== current) return
+    if (shown || flight !== current) return
+    shown = true
+    clearTimeout(fallback)
     const { score, newPaint, isBest } = flight.result
     const personal = best[id].byLaps[flight.laps]
     const final = story && id === 3
@@ -1016,12 +1042,12 @@ function finish() {
       <img alt="" src="/static/sky/${flight.pilot}-front${flight.pilot === 'fox' && paint ? paint : ''}.webp">
       <span>${routes[id].name}</span></div>`
       }
-      <div class="awards">${stars(score.stars)}${world?.playback ? `<button id="watch">▶ ${winner ? 'Race replay' : 'Replay'}</button>` : ''}</div>
+      <div class="awards">${stars(score.stars)}${world?.playback ? `<button id="watch">${winner ? 'Race replay' : 'Replay'}</button>` : ''}</div>
       ${story ? '<div class="prize">' + medal + '</div>' : ''}
       <h2 id="heading">${title}</h2>
       ${winner ? '<p>Blaze, Thunderbolt, Solar Gold and Champion class unlocked!</p>' : ''}
       ${final ? '<div class="finishOrder">' + flight.order.map((key, i) => '<span>' + (i + 1) + ' · ' + pilots[key].name + '</span>').join('') + '</div>' : ''}
-      <div class="finalScore">${score.score.toLocaleString('en')} pts</div>
+      <div class="finalScore">${scoreFormat.format(score.score)} pts</div>
       <div class="score"><b>${score.wpm}<small>WPM</small></b><b>${score.accuracy}%<small>Accuracy</small></b><b>${flight.bestStreak}<small>Best streak</small></b></div>
       <p>${isBest ? 'New speed record! ' : ''}${flight.laps}-lap best · ${personal.score} pts · ${personal.wpm} WPM · ${personal.accuracy}%</p>
       </section><section class="flightChoices">
@@ -1059,10 +1085,10 @@ function finish() {
             }
     if ($('again')) $('again').onclick = launch
     if ($('homeBtn')) $('homeBtn').onclick = back
-    panel.showModal()
-    panel.scrollTop = 0
     if (!winner && world?.playback && window.innerWidth > 1100 && window.innerHeight > 760)
       highlights(false)
+    panel.showModal()
+    panel.scrollTop = 0
     if (prefs.motion) [0, 2, 4].forEach((n, i) => audio.note(n, i * 0.16))
   }
 }

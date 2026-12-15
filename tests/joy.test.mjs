@@ -206,6 +206,156 @@ test('celebration launches only at contact and fireworks stay above the strip', 
   }
   assert.equal(new Set([0, 1, 2].map((style) => landingShot(style, 24).side)).size, 3)
 })
+test('landing prompt eases a moving glide back to chase view without dragging the plane backwards', async () => {
+  const { joinApproach } = await import('../src/sky/finish.js')
+  const { PerspectiveCamera, Object3D } = await import('three/webgpu')
+  const camera = new PerspectiveCamera(),
+    plane = new Object3D()
+  camera.position.set(3, 4, -12)
+  camera.rotateY(0.22)
+  const join = joinApproach(camera, plane)
+  let previous = camera.quaternion.clone()
+  for (let i = 0; i <= 36; i++) {
+    plane.position.x += 0.4
+    camera.position.set(plane.position.x, 3, -9)
+    camera.quaternion.identity()
+    join(i / 60)
+    assert.ok(previous.angleTo(camera.quaternion) < 0.012)
+    previous.copy(camera.quaternion)
+    if (i === 0) assert.equal(camera.position.x, plane.position.x + 3)
+  }
+  assert.equal(camera.position.x, plane.position.x)
+  assert.equal(camera.quaternion.w, 1)
+})
+
+test('landing orbit and fireworks continue independently after the race clock stops', async () => {
+  const { landingShot, sparkPose, celebrationProgress } = await import('../src/sky/finish.js')
+  const r = start()
+  r.phase = 'rollout'
+  r.advance(2.5)
+  assert.ok(r.done)
+  const end = celebrationProgress(r.rollout, 0)
+  const later = celebrationProgress(r.rollout, 0.2)
+  assert.ok(later > end)
+  for (let style = 0; style < 3; style++) {
+    const views = [0, 0.15, 0.3, 0.45, 0.6].map((after) =>
+      landingShot(style, 24, celebrationProgress(1, after))
+    )
+    for (let i = 1; i < views.length; i++) {
+      const arc = Math.hypot(views[i].side - views[i - 1].side, views[i].along - views[i - 1].along)
+      assert.ok(arc > 0.01 && arc < 0.5)
+    }
+    assert.ok(
+      Array.from({ length: 48 }, (_, i) => i + 144).some(
+        (i) => sparkPose(i, end, style)?.y > sparkPose(i, later, style)?.y
+      )
+    )
+    for (let i = 0; i < 192; i++)
+      assert.equal(sparkPose(i, celebrationProgress(1, 0.65), style, 0.156), null)
+  }
+  assert.equal(r.rollout, 1)
+  assert.equal(r.events.filter((e) => e.name === 'finish').length, 1)
+})
+
+test('the landing roll starts at approach speed, brakes smoothly and stops on the strip', () => {
+  for (const ready of [true, false]) {
+    const r = start()
+    r.phase = 'approach'
+    r.speed = ready ? 29 : 20
+    r.ready = ready
+    r.distance = r.length - 0.01
+    r.advance(1 / 60)
+    assert.equal(r.phase, ready ? 'rollout' : 'landing')
+    while (r.phase === 'landing') r.advance(1 / 60)
+    let last = 0,
+      velocity = ready ? 29 : 16
+    for (let frame = 1; frame <= 144; frame++) {
+      r.advance(1 / 60)
+      const next = r.rollDistanceAt(r.rollout)
+      const rate = (next - last) * 60
+      if (frame === 1) assert.ok(Math.abs(rate - velocity) < 0.35)
+      assert.ok(rate >= 0 && rate <= velocity + 0.001)
+      assert.ok(Math.abs(rate - r.speed) < 0.35)
+      velocity = rate
+      last = next
+    }
+    assert.ok(Math.abs(last - 24) < 0.001)
+  }
+})
+
+test('sub-frame approach and braking stay in motion across the line on a 120 Hz display', () => {
+  const r = start()
+  r.phase = 'approach'
+  r.ready = true
+  r.speed = 29
+  r.distance = r.length - 1.07
+  let prev = r.distance
+  for (let i = 0; i < 104; i++) {
+    r.advance(1 / 120)
+    const movement = r.runwayDistance - prev
+    assert.ok(movement > 0.08 && movement < 0.25)
+    if (i < 10) assert.ok(movement > 0.23)
+    prev = r.runwayDistance
+  }
+  assert.equal(r.events.filter((e) => e.name === 'line').length, 1)
+  assert.equal(r.events.filter((e) => e.name === 'touchdown').length, 1)
+})
+
+test('a steady engine only schedules gain changes when the mix changes', async () => {
+  const { AudioTrack } = await import('../src/sky/sound.js')
+  const audio = new AudioTrack()
+  const calls = []
+  audio.ctx = { currentTime: 4 }
+  audio.prefs = { music: 1, effects: 1 }
+  audio.track = 'soar'
+  for (const key of ['soar', 'motor', 'afterburn']) {
+    audio.gains[key] = { gain: { setTargetAtTime: (target) => calls.push([key, target]) } }
+    audio.clips[key] = { paused: false, playbackRate: 1 }
+  }
+  const state = { speed: 20, phase: 'race', boost: true }
+  for (let i = 0; i < 180; i++) audio.engine(state)
+  assert.equal(calls.length, 3)
+  audio.wordSource = {}
+  audio.engine(state)
+  assert.equal(calls.length, 6)
+  audio.wordSource = null
+  audio.engine(state)
+  assert.deepEqual(calls.slice(6), calls.slice(0, 3))
+  audio.mix('motor')
+  audio.engine(state)
+  assert.equal(calls.length, 10)
+})
+
+test('commentary ducking resumes after a score fade even if the requested volume is unchanged', async () => {
+  const { AudioTrack } = await import('../src/sky/sound.js')
+  const audio = new AudioTrack(),
+    calls = []
+  audio.ctx = { currentTime: 1 }
+  audio.prefs = { music: 1 }
+  audio.track = 'soar'
+  audio.gains.soar = {
+    gain: {
+      cancelScheduledValues() {},
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      setTargetAtTime(value, time) {
+        calls.push([value, time])
+      }
+    }
+  }
+  audio.setEngineLevel('soar', 0.5, 0.08)
+  audio.fadeScore(true)
+  audio.ctx.currentTime = 1.2
+  audio.setEngineLevel('soar', 1, 0.08)
+  assert.equal(calls.length, 1)
+  audio.ctx.currentTime = 2
+  audio.setEngineLevel('soar', 0.5, 0.08)
+  assert.deepEqual(calls, [
+    [0.175, 1],
+    [0.175, 2]
+  ])
+})
+
 test('boost plumes share the sky volume and release the effect as boost expires', async () => {
   const T = await import('three/webgpu')
   const { thrusters } = await import('../src/sky/thrusters.js')

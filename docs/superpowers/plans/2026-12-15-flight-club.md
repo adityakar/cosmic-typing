@@ -31,6 +31,8 @@
 - [x] 20. Measure the opening orbit, waterfall and neon tunnel in Chrome. Prepare first-use graphics work behind the briefing and keep the automatic setting stable.
 - [x] 21. Reduce droplet size, vary the delay before each slides and check that lingering beads leave a clear view of the player.
 - [x] 22. A Story victory goes straight into the awards film, then race highlights and one results card. Keep skips independent and the trophy safe.
+- [x] 23. Isolate approach and touchdown camera movement from rendering stalls. Cover all three shots and a late landing.
+- [x] 24. Check all four courses from launch through replay, including word animations, audio and the results transition.
 
 ## Idea log
 
@@ -86,3 +88,24 @@ Both courses retained SSGI and SSR, with no new pipelines after the briefing. On
 The full 4.05 s spray test measured 59.9–60.1 fps over three crossings per viewport on this Mac. Chrome used WebGPU at 1360 × 800 and WebGL2 with touch emulation at 390 × 844 and 873 × 393. The first portrait crossing had one 38 ms maximum. Physical phone testing of this revision remains open.
 
 The four-chapter test earned four wins with real typing events and an accelerated clock between prompts. It checked the saved cup during the film, skipped the ceremony, let highlights finish, and reopened a manual race replay with continuous music. A separate portrait WebGL2 run let the ceremony finish naturally, then skipped the highlights. Reduced motion reached the card directly after the film. A loss offered a rematch.
+
+## Full circuit and landing audit
+
+The first camera test ended at 460 metres. The follow-up used keyboard events for an entire one-lap Rookie Quick Race on each circuit, in separate Chrome contexts on this MacBook Air M5. Audio was on. All four retained SSGI and SSR at 1440 × 880 CSS pixels and 2× device scale. These are development measurements of intervals between game renders. Background tasks, thermal load, renderer selection and browser scheduling can change the numbers.
+
+The baseline kept drawing for 650 ms after braking but reused the same camera and firework positions for 40 frames. A glide or spinout ending at the landing prompt could also reset the camera in a single frame. The new view blends from the aircraft-relative offset and orientation, and the braking curve starts at the incoming speed. The sparks and camera have their own time after roll-out. A separate fixed-step test checks continuity at 120 Hz, including a partial step at the line. The simulation still runs at 60 Hz.
+
+The table shows the slowest frame per stretch in milliseconds. The celebration includes the transition into the first replay frame. The replay column covers the opening shot, not an entire highlight reel.
+
+| Circuit | Approach | Braking | Celebration before | Celebration after | Replay after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Breezy Isles | 17.7 | 17.4 | 42.9 | 20.1 | 32.9 |
+| Sunset Canyon | 18.9 | 18.8 | 39.0 | 18.7 | 18.9 |
+| Aurora Peaks | 19.5 | 18.5 | 35.0 | 20.5 | 18.4 |
+| Midnight Circuit | 18.1 | 17.5 | 37.8 | 24.3 | 18.1 |
+
+Of 14,609 measured intervals, three were over 33 ms. All were during the main Midnight race, before the approach. The maximum was 48.2 ms. A second complete Midnight run had one 62 ms interval 26 metres after takeoff. Four further runs through the first 90 metres showed no intervals over 33 ms. The evidence does not establish a repeatable cause for those outliers.
+
+The replay label previously spent about 20 ms resolving its play glyph on this Mac. A CSS triangle removed that first-use cost. Changes to the audio mixer avoid rescheduling identical gains. Each of the four runs reused a single letter animation canvas across 12–17 prompts. The gameplay effects, lights and other visuals remain enabled. The result is still saved at the line.
+
+Follow-up checks covered an interrupted celebration and replay, music ducking after a fade, and portrait and landscape WebGL2 landings. The two phone-sized tests ran on the Mac and included manual replay. A physical phone is a separate test. The four-course figures precede the final error handling, cache invalidation and approach pitch adjustments.

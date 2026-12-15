@@ -76,6 +76,10 @@ export function flyToSlot(kind, fromSky) {
   })
 }
 
+// Keep one idle surface per flight. Overlapping showers can still render
+// independently and removing the scene releases its backing store.
+const idleShower = new WeakMap()
+
 // Store glyph coordinates before the prompt leaves. Aim the shower at
 // the live projection of the plane as it banks through the glide.
 export function letterShower(word, project) {
@@ -101,14 +105,18 @@ export function letterShower(word, project) {
         fill: ['#fff', '#ffe538', '#65ffff'][j % 3]
       })
   }
-  const canvas = document.createElement('canvas')
+  const canvas = idleShower.get(scene) ?? document.createElement('canvas')
+  idleShower.delete(scene)
   canvas.className = 'shower'
   const scale = Math.min(devicePixelRatio, 1.5)
-  canvas.width = box.width * scale
-  canvas.height = box.height * scale
+  const width = Math.floor(box.width * scale)
+  const height = Math.floor(box.height * scale)
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return
-  ctx.scale(scale, scale)
+  ctx.setTransform(scale, 0, 0, scale, 0, 0)
+  ctx.clearRect(0, 0, box.width, box.height)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   scene.append(canvas)
@@ -117,6 +125,7 @@ export function letterShower(word, project) {
     const age = (now - begin) / 900
     if (age >= 1 || !canvas.isConnected) {
       canvas.remove()
+      if (scene.isConnected) idleShower.set(scene, canvas)
       return
     }
     const dest = project?.() || { x: 0.5, y: 0.66 }
