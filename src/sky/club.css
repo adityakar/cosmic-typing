@@ -1,4 +1,5 @@
 /* Enamel, airmail stripes and punched score slips. */
+#installHelp,
 #panel {
   --paper: #fff9ea;
   --edge: #122956;
@@ -9,6 +10,8 @@
     #198adb 19px 30px,
     #fff7de 30px 38px
   );
+}
+#panel {
   --pad: clamp(15px, 4vw, 25px);
   background:
     linear-gradient(120deg, #ffffff66, transparent 60%),

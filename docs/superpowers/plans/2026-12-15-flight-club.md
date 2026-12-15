@@ -37,6 +37,8 @@
 - [x] 26. Leave room for the fullscreen exit tip and check small touch layouts.
 - [x] 27. Frame the player more closely on the runway. Preserve the wider opening shot and cruising view.
 - [x] 28. Tell the player when Auto lowers detail after the race starts. Keep the message brief and secondary to flight prompts.
+- [x] 29. Replace the legacy install and tab artwork with the selected portrait of Kit in goggles.
+- [x] 30. Offer Add to Home Screen once after a competitive race and keep it available from Settings in mobile browsers.
 
 ## Idea log
 
@@ -146,3 +148,9 @@ Chrome 158 on the RMX5030 ran at 60 Hz in portrait. Android reported a 1272 × 2
 | Midnight Circuit | 60.01 | 57.45 | 33.5 ms | 83.1 ms |
 
 All eight races finished in first place with the touch driver. The slower WebGL2 opening scene needed 5.07 seconds to prepare on the first race. The remaining loads took 2.20–4.36 seconds. The second screenshot of Chrome’s taller exit hint confirmed the course names and all stars stayed visible. These runs used isolated origins and did not install an app.
+
+## App invitation
+
+The launcher artwork is a render of the existing Kit model. Home Screen artwork, Apple touch icon and tab icons share the same composition. The invitation uses its own storage key and does not modify race results. It stays out of Flight School, Practice, desktop and installed app windows.
+
+Android defers a browser-provided prompt until a tap. If the browser has no prompt available, the button gives Chrome menu directions. On iOS it shows the Share sheet steps. Instructions follow [Apple’s Safari guide](https://support.apple.com/en-ie/guide/iphone/iphea86e5236/27/ios/27) and [Chrome’s install prompt guidance](https://web.dev/articles/customize-install). The browser tests simulate the native acceptance and dismissal responses. No app was installed on the USB test phones.

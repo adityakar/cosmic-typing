@@ -1,3 +1,4 @@
+import { installation } from './install.js'
 import { installFeedback } from './tactile.js'
 import {
   readCup,
@@ -24,6 +25,7 @@ import { flyToSlot, letterShower } from './rewards.js'
 import './welcome.css'
 import './midnight.css'
 import './club.css'
+import './install.css'
 import { welcome } from './welcome.js'
 import { classPicker, briefing } from './briefing.js'
 import { Race, items, classes, readDecks } from './race.js'
@@ -43,6 +45,7 @@ import { icon, stars } from './icons.js'
 import { canExpand, toggleDisplay, displayHelp } from './screen.js'
 import { AudioTrack } from './sound.js'
 
+const installer = installation(window)
 const $ = (id) => document.getElementById(id)
 const home = $('home'),
   panel = $('panel'),
@@ -271,6 +274,7 @@ function settings() {
     </div>
 `
   panel.querySelector('.close').onclick = () => panel.close()
+  installer.attach($('mix'))
   $('quality').value = prefs.quality
   $('quality').onchange = () => {
     prefs.quality = $('quality').value
@@ -1060,6 +1064,7 @@ function finish() {
       ${!story || winner ? promotion(flight.result.suggest) : ''}
       ${showAgain ? '<button class="blue" id="again">' + (retryGold ? 'Retry for gold' : 'Fly again') + '</button>' : ''}
       ${winner ? '<button class="blue" id="replayStory">Replay Story</button>' : id >= 2 && !story ? '' : '<button class="blue homeKey" id="homeBtn">' + icon('home') + ' Home</button>'}</section>`
+    if (!flight.practice) installer.attach(panel.querySelector('.flightChoices'), true)
     if (!story || winner) invite(flight.result.suggest)
     if (newPaint)
       $('wear').onclick = () => {

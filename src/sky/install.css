@@ -1,0 +1,144 @@
+.installPass {
+  display: flex;
+  align-items: center;
+  margin: 14px auto 4px;
+  padding: 3px;
+  border: 2px solid #a5d8ff;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #113977, #061d48);
+  box-shadow: 0 3px #0c3965;
+}
+.installAction {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 4px;
+  color: white;
+}
+.installPass img,
+#installHelp img {
+  border-radius: 23%;
+  flex: none;
+  border: 1px solid #ffe691;
+  box-shadow: 0 2px 0 1px #092046;
+}
+.installAction strong,
+.installAction small {
+  display: block;
+}
+.installAction strong {
+  font:
+    700 clamp(14px, 4.3vw, 18px)/1.1 Fredoka,
+    sans-serif;
+  color: #ffe078;
+}
+.installAction small {
+  font:
+    900 12px/1.25 Nunito,
+    sans-serif;
+  text-wrap: balance;
+  color: #deeeff;
+  margin-top: 3px;
+}
+.ignoreInstall {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 44px;
+  color: #c3e3ff;
+  font-size: 14px;
+  border-left: 1px dashed #94cefd88;
+}
+.ignoreInstall svg {
+  width: 1em;
+  height: 1em;
+}
+#installHelp {
+  padding: 0 20px 20px;
+  color: #0a2e67;
+  background: #fff9eb;
+  border: 3px solid #ffe594;
+  border-radius: 24px;
+}
+#installHelp::before,
+#installHelp::after {
+  display: none;
+}
+#installHelp header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 16px;
+  margin: 0 -20px 16px;
+  background:
+    var(--airmail) left bottom/100% 6px no-repeat,
+    linear-gradient(#0c52a1, #062758);
+}
+#installHelp h2 {
+  color: white;
+  margin: 0;
+  font-size: clamp(20px, 5vw, 26px);
+  text-shadow: 0 2px #051d48;
+}
+#installHelp ol {
+  counter-reset: steps;
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  text-align: left;
+}
+#installHelp li {
+  counter-increment: steps;
+  display: block;
+  position: relative;
+  padding-left: 40px;
+  margin: 14px 0;
+  font:
+    700 16px/1.35 Nunito,
+    sans-serif;
+}
+#installHelp li::before {
+  content: counter(steps);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font:
+    700 17px Fredoka,
+    sans-serif;
+  background: #086ac4;
+  color: white;
+  box-shadow: 0 2px #043379;
+}
+#installHelp b {
+  font-weight: 900;
+  color: #0054a8;
+}
+#installHelp .gold {
+  width: 100%;
+  margin: 14px 0 3px;
+}
+@media (max-width: 355px), (max-height: 490px) {
+  .installPass img {
+    width: 35px;
+    height: 35px;
+  }
+  .installAction {
+    gap: 7px;
+  }
+  .installAction small {
+    font-size: 11px;
+  }
+  .installAction strong {
+    font-size: 14px;
+  }
+}

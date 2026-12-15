@@ -6,6 +6,10 @@ Choose a course with the arrow keys, choose a class, and press Enter to fly. Cho
 
 **Graphics** in Settings defaults to Auto. If the device struggles for several seconds, the game lowers detail for that race. A short notice appears when the flight status area is free. Each new race starts with a fresh assessment. Choosing Performance, High or Ultra keeps your chosen setting.
 
+## Add to Home Screen
+
+After your first completed race, tap **Add to Home Screen** on the results card. You can also find it in **Settings**. On Android, confirm in the browser if prompted. On iPhone or iPad, open the page in Safari, tap Share, choose Add to Home Screen, enable Open as Web App if available, then tap Add. Kit with goggles marks the Sky Sprint icon.
+
 ## Midnight Grand Prix
 
 Choose **Story** to follow Kit. Once a year the red moon rises and the Midnight Circuit opens for one night. Win all three qualifying races to reach Blaze. Finishing in any place opens the next qualifier. Choose **Go for gold** to retry a missing win. Come back with **Continue** or tap a completed chapter to fly it again. Story uses your lap and class settings, with Rookie for Practice. Quick Race offers all four courses independently and keeps your hangar selection.
@@ -79,6 +83,7 @@ Run the browser check in a new Playwright CLI session, using the URL printed by 
 ```sh
 playwright-cli -s=sky-test open http://localhost:5173/
 playwright-cli -s=sky-test run-code --filename=tests/welcome.playwright.js
+playwright-cli -s=sky-test run-code --filename=tests/install.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/firstflight.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/school.playwright.js
 playwright-cli -s=sky-test run-code --filename=tests/films.playwright.js
