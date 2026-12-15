@@ -29,7 +29,8 @@ const levels = {
   spin: 0.6,
   open: 0.38,
   motor: 0.41,
-  ready: 0.42,
+  ready: 0.4,
+  mystery: 0.76,
   rescue: 0.66,
   stall: 0.39,
   cheers: 0.25,
@@ -168,6 +169,8 @@ export class AudioTrack {
 
   prepareEngine() {
     this.prepareEffect('mist')
+    this.prepareEffect('mystery')
+    this.prepareEffect('ready')
     this.prepareEffect('victory')
     if (!this.enabled || !this.prefs.effects) return
     for (const cue of ['crank', 'cough', 'rev', 'motor'])

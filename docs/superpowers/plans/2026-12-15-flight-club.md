@@ -27,6 +27,7 @@
 - [x] 16. Duck the music beneath the coach and restore it without restarting.
 - [x] 17. Add selectable cosmetic rewards and optional class invitations.
 - [x] 18. Blend the end of each chapter film into course-specific loading art. Keep Skip immediate and respect reduced motion.
+- [x] 19. Separate the box contact sound from the item award. Verify real audio starts on Sunset Canyon and Aurora Peaks.
 
 ## Idea log
 
@@ -49,3 +50,14 @@
 - The isolated video run verified seven edits per orientation, 16 portrait voice cues and 17 landscape cues. The extra landscape cue covers Blaze's laugh.
 - Takeoff sample on the Mac, 210 frames. WebGPU at 1360 × 800 measured 60.0 fps and 18.0 ms p95. Emulated WebGL2 at 880 × 292 measured 60.2 fps and 17.1 ms p95. This is not a phone hardware or whole-course benchmark.
 - Claude reviewed the spec, plan and code. Gemini reviewed mobile performance. We reduced the asphalt atlas to a 512 × 512 repeating texture, precomputed drop and spark directions and shortened the replay history. A camera pass also removed foreground hoops inside the close replay orbit.
+
+
+## Follow-up checks
+
+- The original movies used different pauses in the middle of Blaze’s lines. We converted the performance of each framing into his established voice, aligned the words, and adjusted the audio against the actual mouth frames. The movie tests verify cue timing for the full challenge and ceremony in both orientations. Lip sync remains an artistic check.
+- The old Sunset offer event never played the box effect. A fast Aurora choice could restart the same audio element. Both courses now emit one pickup event, play a predecoded contact chime, then use a different buffer for the item. A two-box test on each course recorded the expected four buffer starts. The cutoff test covers 928 boosted approach cases.
+- Replaced the drawn overlay with one batch of lens droplets. The droplets sample the rendered scene only during crossings at higher quality. Low quality uses fewer highlights without the frame copy. The quality change and first render are prepared behind loading. The lens is excluded from the water mirror. The medium-cost alternative of always running a full-screen distortion pass was left out.
+- On this Mac, Chrome Auto measured 60.0–60.3 fps across three repeats each on WebGPU and two phone-sized WebGL2 viewports. Worst frame on the first desktop pass fell from 427 ms in the cold shader prototype to 27 ms. These are development checks in an isolated browser, not Galaxy S23 Ultra results.
+- Rendering references include [Codrops’ Rain & Water Effect Experiments](https://tympanus.net/codrops/2015/11/04/rain-water-effect-experiments/) and [Three.js shared viewport texture](https://threejs.org/docs/pages/ViewportSharedTextureNode.html).
+
+Final gate on the combined build passed 117 node checks, Cloudflare Pages and static builds. Both local previews reached play without startup movie downloads. WebKit on the Mac completed the three desktop crossings with p95 frames of 11 ms. A separate Chrome check forced the Performance tier on a portrait viewport and measured 55.3 fps on the first pass and 60.4 fps on each repeat. The test places the racer immediately upstream of the curtain. These samples do not measure an entire lap or predict a specific phone's frame rate.

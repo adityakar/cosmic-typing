@@ -139,8 +139,9 @@ export async function createWorld(
   const spray = particles(camera)
   const style = race.landingStyle ?? 0
   const celebrate = fireworks(scene, style, camera)
-  const lens = motion && (id === 0 || id === 3) ? lensSpray(root) : null
+  const lens = motion && (id === 0 || id === 3) ? lensSpray(scene, camera) : null
   let crossing = -10
+  let warmingLens = true
   const rescue = balloon()
   scene.add(rescue)
   others.forEach((r) => {
@@ -375,7 +376,7 @@ export async function createWorld(
       motion && race.phase === 'race' ? time - Math.max(discharge, passing) : 4,
       time - discharge < 1.45
     )
-    lens?.(time - crossing)
+    lens?.(time - crossing, frame.quality, warmingLens)
     if (motion && rolling) celebrate(race.rollout, path, race.approachTime)
     if (motion && !takeoff)
       trails.forEach((update) => update(plane, simDt, speed, race.streak >= 3 || boost, time))
@@ -493,6 +494,9 @@ export async function createWorld(
   }
   try {
     draw(0)
+    if (lens && quality === 'auto') await lens.prepareFallback(renderer)
+    warmingLens = false
+    lens?.(-1)
     frame.onResize(renderFrame)
     return { draw, react, dispose, projection, playback: tape ? playback : null }
   } catch (error) {

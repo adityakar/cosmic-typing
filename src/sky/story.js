@@ -63,7 +63,7 @@ const scenes = [
       7,
       [
         [0, 'crown', 'Coach', 'Three golds! Look up, Kit!'],
-        [3.24, 'challenge', 'Blaze', 'You made it, Kit. Race you to the finish!', 3.39]
+        [3.09, 'challenge', 'Blaze', 'You made it, Kit. Race you to the finish!', 3.55]
       ]
     ]
   ],
@@ -75,9 +75,9 @@ const scenes = [
         [0, 'fox-win', 'Kit', 'We did it, Pip!'],
         // Only the wide cut shows Blaze laughing before he leans over.
         [1.47, 'laugh', 'Blaze', 'Ha ha!', null],
-        [2.62, 'respect', 'Blaze', 'You know what, kid? That was some seriously good flying.', 1.79],
-        [6.32, 'pip-win', 'Pip', 'Probability of winning… one hundred percent!'],
-        [9.69, 'luna-win', 'Luna', 'Oh, Pip!']
+        [2.62, 'respect', 'Blaze', 'You know what, kid? That was some seriously good flying.', 1.53],
+        [6.72, 'pip-win', 'Pip', 'Probability of winning… one hundred percent!', 6.32],
+        [10, 'luna-win', 'Luna', 'Oh, Pip!', 9.69]
       ]
     ]
   ]
@@ -223,7 +223,14 @@ export function shortFilm(index, audio, prefs, done) {
     lines = portrait
       ? script
           .filter((entry) => entry[4] !== null)
-          .map(([at, key, who, words, tallAt]) => [tallAt ?? at, key, who, words])
+          // The two Blaze performances have different pauses within each
+          // line. Keep their converted recordings with their own frames.
+          .map(([at, key, who, words, tallAt]) => [
+            tallAt ?? at,
+            who === 'Blaze' && tallAt != null ? 'portrait/' + key : key,
+            who,
+            words
+          ])
       : script
     dialog.classList.toggle('portraitFilm', portrait)
     photo.dataset.shot = name

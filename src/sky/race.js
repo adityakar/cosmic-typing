@@ -248,7 +248,7 @@ export class Race {
   }
   get pickupAhead() {
     if (this.chasing) return this.glide > 0 && this.glide < 2.6
-    return !!this.glide && this.due && !this.held && this.length - this.distance > 190
+    return !!this.glide && this.due && !this.held
   }
   award(item, strong = false) {
     this.held = item
@@ -288,12 +288,14 @@ export class Race {
     this.lastHit = this.time
     if (this.school && this.held) return
     if (this.chasing) {
+      this.emit('pickup')
       this.cueDelay = 4
       this.award('rocket')
       return
     }
     if (this.due && !this.held && (this.school || this.length - this.distance > 165)) {
       this.due = false
+      this.emit('pickup')
       const pair = offer(this.practice || this.school ? 0 : this.place, this.bonusIndex++)
       if (this.id === 1) {
         this.options = pair.map(([word, item], j) => ({ word, item, lane: j ? 1 : -1, strong: j === 1 }))
@@ -453,6 +455,12 @@ export class Race {
       }
       if (this.words === 5 && this.pickups === 1)
         this.award(this.firstPower === 'shield' ? 'boost' : 'shield')
+    }
+    // Decide once, before displaying the box. Keep room for the entire
+    // glide at full boost so a visible pickup always reaches the plane.
+    if (this.due && !this.school) {
+      const throughGlide = hold * 0.76 * Math.max(this.speed, 45 * classes[this.mode].speed)
+      this.due = this.length - this.distance > 165 + throughGlide
     }
     this.rest(hold)
   }

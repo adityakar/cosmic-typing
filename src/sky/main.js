@@ -732,6 +732,9 @@ function react() {
       case 'go':
         if (flight.phase !== 'launch') notice('GO!', 0.65)
         break
+      case 'pickup':
+        audio.effect('mystery')
+        break
       case 'offer':
         if (flight.bonusIndex === 1) audio.say(prefs.keys ? 'forktap' : 'forkkey')
         break
@@ -739,7 +742,6 @@ function react() {
         audio.say(value, true)
         break
       case 'choice':
-        audio.play('ready')
         if (flight.school || flight.bonusIndex === 1)
           audio.say(flight.school ? 'choose' : prefs.keys ? 'choosetap' : 'choosekey', true)
         break
@@ -747,7 +749,7 @@ function react() {
         audio.say(value + (prefs.keys ? 'tap' : 'key'), true)
         break
       case 'earned':
-        audio.play('ready')
+        audio.effect('ready')
         flyToSlot(value, flight.school)
         if (flight.id !== 3 && !flight.cueDelay && (flight.school || !usedPowers.has(value))) {
           audio.say(value + (prefs.keys ? 'tap' : 'key'), true)

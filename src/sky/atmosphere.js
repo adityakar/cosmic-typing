@@ -177,6 +177,8 @@ export function atmosphere(scene, id, path, camera, sunOffset) {
 
   const water = new T.MeshBasicNodeMaterial({ fog: false })
   const mirror = reflector({ resolutionScale: 0.5, bounces: false, samples: 0 })
+  // Cache the mirror camera before the main camera enables the lens layer.
+  mirror.reflector.getVirtualCamera(camera).layers.disable(4)
   const sea = new T.Mesh(new T.PlaneGeometry(2200, 2200), water)
   sea.rotation.x = -Math.PI / 2
   sea.add(mirror.target)

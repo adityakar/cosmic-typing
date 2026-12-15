@@ -85,10 +85,10 @@ async (page) => {
       const cues = await t.evaluate(() => window.cues)
       const framing = width < height
       for (const [key, at] of [
-        ['respect', framing ? 1.79 : 2.62],
-        ['challenge', framing ? 3.39 : 3.24]
+        ['respect', framing ? 1.53 : 2.62],
+        ['challenge', framing ? 3.55 : 3.09]
       ]) {
-        const voice = cues.find((c) => c.key === key)
+        const voice = cues.find((c) => c.key === (framing ? 'portrait/' : '') + key)
         check(voice && Math.abs(voice.time - at) < 0.2, key + ' out of sync')
       }
       const interruption = cues.find((c) => c.key === 'pip')
