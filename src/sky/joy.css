@@ -1,0 +1,564 @@
+#school {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.24em;
+  color: #fff;
+  border: 2px solid #cff5ff;
+  background: linear-gradient(#217fc5, #08428f);
+  border-radius: 2em;
+  padding: 0 0.72em;
+  height: 2.44em;
+  font-size: clamp(16px, 1.53vw, 30px);
+  box-shadow:
+    0 0.18em #07245e,
+    inset 0 0.08em #5ddcff;
+  text-shadow: 0 2px #032058;
+}
+#school.graduate {
+  border-color: #fff1a3;
+}
+#school .wings {
+  width: 2.05em;
+  height: 1.2em;
+  filter: drop-shadow(0 2px 1px #052865);
+}
+.schoolIntro .wings {
+  margin: 0.5em auto;
+  width: min(165px, 35vw);
+  height: auto;
+  filter: drop-shadow(0 4px 2px #18579944);
+}
+.schoolIntro h2 {
+  margin-bottom: 0.3em;
+}
+.schoolIntro p {
+  max-width: 30ch;
+}
+#startNow {
+  pointer-events: auto;
+  margin: 0 auto;
+  font-size: 1.12em;
+}
+.flightTip {
+  width: min(89vw, 540px);
+  margin: 0 auto 1.1em;
+  display: flex;
+  gap: 0.76em;
+  align-items: center;
+  text-align: left;
+  padding: 0.57em 1em;
+  border-radius: 1em;
+  border: 2px solid #86e1ff;
+  background: linear-gradient(155deg, #114b9af5, #081643ed);
+  box-shadow: 0 4px #061732;
+}
+.flightTip b {
+  color: #ffdf4e;
+}
+.flightTip p {
+  font:
+    900 1em/1.15 Nunito,
+    sans-serif;
+}
+.flightTip .rewardArt {
+  height: 2.8em;
+  width: 2.8em;
+  filter: drop-shadow(0 3px 2px #001340aa);
+}
+#scene .shower {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+#scene .travelling {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  filter: drop-shadow(0 0 12px #fff384);
+}
+#scene.gliding :is(#map, #chain, #dial, #course, #position) {
+  opacity: 0.2;
+  transition: opacity 0.42s;
+}
+#scene.gliding #item:disabled {
+  opacity: 0.2;
+}
+#coach,
+#picks {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  translate: -50% 0;
+  text-align: center;
+  top: calc(13cqh + var(--edge-top));
+  width: max-content;
+  max-width: 97vw;
+}
+#coach,
+.pickTitle {
+  font-size: clamp(15px, min(4.5vw, 3.5cqh), 29px);
+  border: 2px solid #8df4ff;
+  background: linear-gradient(#1a549e, #071847);
+  border-radius: 2em;
+  padding: 0.35em 1em;
+  box-shadow: 0 0.16em #031746;
+  color: #fff09a;
+}
+#coach {
+  top: calc(34cqh + var(--edge-top));
+}
+.gliding #coach {
+  top: calc(12cqh + var(--edge-top));
+}
+.pickTitle {
+  margin: 0 auto 0.65em;
+  width: fit-content;
+}
+.pickCards {
+  display: flex;
+  gap: clamp(12px, 3vw, 38px);
+}
+.powerCard {
+  --tint: #0b94bc;
+  --edge: #86fdff;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: min(42vw, 13em);
+  color: white;
+  line-height: 1.15;
+  font-size: clamp(14px, min(2.1vw, 2.6cqh), 23px);
+  border-radius: 1.35em;
+  padding: 0.65em 0.6em 1em;
+  border: 0.18em solid var(--edge);
+  box-shadow:
+    0 0 0 0.15em #061842,
+    0 0.42em #041842,
+    inset 0 0.12em #fff6,
+    0 0.58em 1.25em #08245c94;
+  background: radial-gradient(ellipse at 50% 30%, var(--tint) 5%, #0a2459 76%);
+  text-shadow: 0 2px #091947;
+  animation: flipCard 0.32s cubic-bezier(0.1, 0.7, 0.24, 1.3) both;
+}
+.powerCard[data-kind='rocket'] {
+  --tint: #ed3957;
+  --edge: #ffbeb2;
+}
+.powerCard[data-kind='boost'] {
+  --tint: #ea8010;
+  --edge: #ffe26e;
+}
+.powerCard[data-kind='cyclone'] {
+  --tint: #9634d8;
+  --edge: #e4c0ff;
+}
+.powerCard:before {
+  content: '';
+  position: absolute;
+  inset: 0.25em;
+  border: 1px solid #fff4;
+  border-radius: 1em;
+  z-index: -1;
+}
+.powerCard small {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.74em;
+  color: var(--edge);
+  border-radius: 1em;
+  padding: 0.26em 1em;
+  background: #071b50;
+}
+.powerCard .rewardArt {
+  width: 5.5em;
+  height: 5.5em;
+  filter: drop-shadow(0 0.25em 0.16em #02184499);
+  margin: 0.42em 0;
+}
+.powerCard strong {
+  font-size: 1.43em;
+}
+.powerCard span {
+  margin-top: 0.3em;
+  font:
+    900 0.92em Nunito,
+    sans-serif;
+  color: #e6f7ff;
+}
+.pickClock {
+  background: #071e47;
+  border: 2px solid #cbfaff;
+  border-radius: 1em;
+  overflow: hidden;
+  width: 72%;
+  height: 0.58em;
+  margin: 1.2em auto;
+}
+.pickClock i {
+  display: block;
+  background: #ffda3f;
+  height: 100%;
+  transform-origin: left;
+}
+button.ticket {
+  cursor: pointer;
+}
+button.ticket:enabled:hover {
+  scale: 1.04;
+}
+#scene.choosing #deck {
+  opacity: 0.6;
+}
+@keyframes flipCard {
+  from {
+    opacity: 0.2;
+    translate: 0 30px;
+    scale: 0.7;
+    rotate: -6deg;
+  }
+  to {
+    opacity: 1;
+    translate: none;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  #school {
+    font-size: 14px;
+    padding: 0 0.48em;
+  }
+  #school span {
+    display: none;
+  }
+  #school .wings {
+    width: 1.65em;
+    height: 1em;
+  }
+}
+@media (max-width: 420px) {
+  #home .brand {
+    width: clamp(66px, 22vw, 92px);
+  }
+  #tools {
+    gap: 5px;
+  }
+  #hangar {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  #hangar span {
+    display: none;
+  }
+  #hangar {
+    width: 33px;
+  }
+  #school {
+    padding: 0 0.37em;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .departure {
+    padding-bottom: 4dvh;
+  }
+  .departure h2 {
+    margin-bottom: 0.16em;
+  }
+  .flightTip {
+    margin: 0.5em auto 0.8em;
+    padding: 0.48em 0.7em;
+    max-width: 435px;
+  }
+  .flightTip p {
+    font-size: 14px;
+  }
+  .flightTip .rewardArt {
+    width: 2.2em;
+    height: 2.2em;
+  }
+  .pickTitle {
+    font-size: 14px;
+    margin-bottom: 0.48em;
+  }
+  #picks {
+    top: calc(15cqh + var(--edge-top));
+  }
+  .powerCard {
+    font-size: clamp(11px, 4.55cqh, 16px);
+    padding: 0.54em 0.6em 0.8em;
+  }
+  .powerCard .rewardArt {
+    height: 3.55em;
+    width: 3.55em;
+    margin: 0.25em;
+  }
+  .pickClock {
+    height: 7px;
+    margin: 0.84em auto;
+  }
+  .schoolIntro .wings {
+    width: 98px;
+    margin: 0 auto;
+  }
+  .schoolIntro p {
+    margin: 0.48em auto;
+  }
+}
+@media (max-height: 335px) {
+  #picks .powerCard {
+    font-size: 11px;
+  }
+  #picks .rewardArt {
+    height: 2.7em;
+  }
+}
+#watch {
+  position: absolute;
+  top: 12px;
+  right: 24px;
+  background: linear-gradient(#1590de, #144f9e);
+  color: #fff;
+  border-radius: 2em;
+  padding: 0.55em 0.9em;
+  border: 2px solid #c7ebff;
+  font-size: 14px;
+  box-shadow: 0 3px #06295c;
+}
+#panel:has(#watch):after {
+  display: none;
+}
+#panel.cinema {
+  margin: auto 4vw auto auto;
+}
+#panel.cinema::backdrop {
+  background: linear-gradient(90deg, #001d4312 35%, #001a52c7);
+  backdrop-filter: none;
+}
+#game.recap #scene > :not(canvas),
+#game.recap #deck,
+#game.recap + #tools {
+  visibility: hidden;
+}
+#game.recap #scene {
+  height: 100dvh;
+}
+#replayStrip {
+  position: absolute;
+  left: 5%;
+  bottom: 8%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 90%;
+  font-size: clamp(17px, 2.3vw, 34px);
+  color: white;
+}
+#replayStrip strong {
+  position: relative;
+  border-left: 0.23em solid #ffd328;
+  padding: 0.35em 0.6em;
+  background: linear-gradient(90deg, #061843ed, transparent);
+  text-shadow: 0 2px 3px #061733;
+  font-style: italic;
+}
+#replayStrip strong:before {
+  display: block;
+  content: 'FLIGHT REPLAY';
+  padding-left: 1.35em;
+  font:
+    900 0.5em Nunito,
+    sans-serif;
+  letter-spacing: 0.16em;
+  color: #ffdb44;
+}
+/* Both triangles use the club colours without loading a symbol font. */
+#replayStrip strong::after,
+#watch::before {
+  content: '';
+  display: inline-block;
+  border-block: 0.36em solid transparent;
+  border-left: 0.55em solid currentColor;
+  margin-right: 0.32em;
+}
+#replayStrip strong::after {
+  position: absolute;
+  color: #ffdb44;
+  font-size: 0.5em;
+  top: 1em;
+  left: 1.2em;
+}
+
+@media (max-width: 640px), (max-height: 760px) {
+  #watch {
+    font-size: 12px;
+    right: 11px;
+    top: 9px;
+  }
+}
+#school.firstFlight {
+  position: relative;
+  color: #062459;
+  background: linear-gradient(#fff694, #ffcf30 57%, #ffb20c);
+  border-color: #fff6b8;
+  text-shadow: 0 2px #fff7;
+  box-shadow:
+    0 0 0 0.09em #133879,
+    0 0.2em #773708,
+    inset 0 0.12em #fff9;
+}
+#school.firstFlight span {
+  display: block;
+}
+.startHere {
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 0.85em);
+  left: 50%;
+  translate: -50% 0;
+  font-size: max(0.84em, 13px);
+  color: #fff;
+  white-space: nowrap;
+  padding: 0.25em 0.88em 0.37em;
+  border-radius: 1.5em;
+  background: #0b3069;
+  text-shadow: 0 1px #002153;
+  box-shadow:
+    0 2px 0 #0c1d40,
+    0 0 0 2px #b4f9ff;
+  transform-origin: 50% 0;
+}
+.startHere:before {
+  position: absolute;
+  content: '';
+  border: solid transparent;
+  border-width: 0 0.49em 0.62em;
+  border-bottom-color: #b4f9ff;
+  left: 50%;
+  translate: -50% 0;
+  bottom: 100%;
+}
+#school {
+  order: 10;
+}
+#tools:not([inert]) .startHere {
+  animation:
+    invitePop 0.44s cubic-bezier(0.18, 1.65, 0.45, 1) both,
+    invite 1.45s 0.44s ease-in-out infinite;
+}
+#tools:not([inert]) .firstFlight .wings {
+  animation: polishWings 0.86s 0.3s ease-out 2;
+}
+@keyframes polishWings {
+  0%,
+  100% {
+    filter: drop-shadow(0 2px 1px #052865);
+  }
+  45% {
+    filter: brightness(1.65) drop-shadow(0 0 5px white);
+    scale: 1.12;
+  }
+}
+@keyframes invitePop {
+  from {
+    scale: 0.25;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@keyframes invite {
+  50% {
+    translate: -50% 0.27em;
+  }
+}
+@media (max-width: 620px) {
+  #school.firstFlight {
+    font-size: 12px;
+    line-height: 1.05;
+    max-width: 6.5em;
+    height: 2.9em;
+  }
+  #school.firstFlight .wings {
+    width: 1.65em;
+  }
+}
+@media (max-width: 402px) {
+  #tools:has(.firstFlight) #hangar {
+    width: 34px;
+  }
+  #tools:has(.firstFlight) #hangar span {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #school.firstFlight .wings {
+    display: none;
+  }
+  #school.firstFlight {
+    max-width: 4.8em;
+  }
+  #tools:has(.firstFlight) {
+    gap: 4px;
+  }
+}
+
+/* Keep flight notices along the lower edge and reserve the centre for flying. */
+#scene #announcer,
+#scene #coach {
+  top: auto;
+  bottom: max(4cqh, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  white-space: normal;
+  line-height: 1.15;
+  width: max-content;
+  max-width: 42%;
+  font-size: clamp(14px, min(2vw, 3.1cqh), 25px);
+  padding: 0.39em 0.82em;
+  pointer-events: none;
+}
+#scene:has(#announcer:not(:empty), #coach:not([hidden])) #chain {
+  visibility: hidden;
+}
+@container (max-width: 850px) {
+  #scene #announcer,
+  #scene #coach {
+    font-size: clamp(13px, 2vw, 17px);
+    max-width: 38%;
+  }
+}
+@container (max-width: 675px) {
+  #scene #announcer,
+  #scene #coach {
+    left: max(3vw, var(--edge-left));
+    translate: none;
+    max-width: calc(100% - 195px);
+    font-size: 14px;
+    bottom: max(3cqh, env(safe-area-inset-bottom));
+  }
+  #scene:has(#announcer:not(:empty), #coach:not([hidden])) #dial {
+    visibility: hidden;
+  }
+  #scene:has(#item:disabled) :is(#announcer, #coach) {
+    max-width: 65%;
+  }
+}
+
+#scene #announcer.tuned {
+  display: block;
+  white-space: pre-line;
+  border-color: #85dbff;
+  font-size: clamp(12px, 1.3vw, 18px);
+  line-height: 1.22;
+  color: #ceefff;
+  text-align: center;
+}
+#announcer.tuned::first-line {
+  color: #ffdf65;
+}

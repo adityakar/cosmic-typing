@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 404 108">
+  <defs>
+    <linearGradient id="chrome" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".3" stop-color="#e5fcff"/><stop offset=".55" stop-color="#a9eaff"/><stop offset=".85" stop-color="#3da7ff"/><stop offset="1" stop-color="#196ec3"/>
+    </linearGradient>
+    <linearGradient id="paint" x2="0" y2="1">
+      <stop stop-color="#fff79e"/><stop offset=".24" stop-color="#ffe75a"/><stop offset=".49" stop-color="#ffdb28"/><stop offset=".51" stop-color="#ffcb0b"/><stop offset="1" stop-color="#ffad09"/>
+    </linearGradient>
+    <linearGradient id="frame" x2="0" y2="1">
+      <stop stop-color="#ffe978"/><stop offset=".55" stop-color="#ff9e00"/><stop offset="1" stop-color="#e85500"/>
+    </linearGradient>
+    <g id="wing" stroke-linejoin="round">
+      <path d="M110 21 6 15Q7 31 27 40L19 40Q23 54 43 62L36 62Q46 83 112 83Z" fill="#103885" stroke="#08275d" stroke-width="8"/>
+      <path d="M100 21 7 16Q15 37 42 38L98 41ZM102 45 22 41Q31 58 54 59L102 60ZM107 65 41 63Q52 79 104 78Z" stroke="white" stroke-width="3" fill="url(#chrome)"/>
+    </g>
+    <path id="plate" d="M103 6H301Q325 6 334 26L341 42Q344 50 339 60L325 85Q319 99 299 99H105Q85 99 79 85L65 60Q60 50 63 42L70 26Q79 6 103 6Z"/>
+    <g id="rivet"><circle cy="49" r="6" fill="#ed8a05"/><circle cy="47" r="5.5" fill="#fff280"/><path d="M-2 49L2 45" stroke="#e99004" stroke-width="2.5" stroke-linecap="round"/></g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(404 0) scale(-1 1)"/>
+  <use href="#plate" transform="translate(0 2)" stroke="#052552" stroke-width="10"/>
+  <use href="#plate" stroke="#fff6b9" stroke-width="4" fill="url(#frame)"/>
+  <path d="M103 10H301Q322 10 329 28L336 44Q338 50 334 56L320 77Q314 87 296 87H108Q90 87 84 77L70 56Q66 50 68 44L75 28Q82 10 103 10Z" fill="url(#paint)" stroke="#fff478" stroke-width="3"/>
+  <path d="M80 28Q86 14 105 14H286" stroke="white" stroke-width="5" stroke-linecap="round" fill="none" opacity=".84"/>
+  <use href="#rivet" x="91"/><use href="#rivet" x="313"/>
+</svg>

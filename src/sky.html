@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Sky Sprint">
+  <meta name="theme-color" content="#0755ba">
+  <title>Sky Sprint · Krishvik.com</title>
+  <meta name="description" content="Take the controls with your keyboard. Race through four magical skies and spell by ear in the Aurora Peaks Spelling Bee.">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://krishvik.com/">
+  <meta property="og:url" content="https://krishvik.com/">
+  <meta property="og:title" content="Sky Sprint · Krishvik.com">
+  <meta property="og:description" content="Type to fly, race your rivals and listen to spell in Aurora Peaks.">
+  <meta property="og:image" content="https://krishvik.com/static/sky/poster.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/static/sky/sunrise.webp" as="image">
+  <link rel="preload" href="/static/sky/cover.webp" as="image">
+  <link rel="stylesheet" href="/static/flight/style.css">
+  <script type="module" src="/static/flight/main.js"></script>
+</head>
+<body>
+  <section id="welcome" aria-label="Welcome to Sky Sprint">
+    <img id="sunrise" src="/static/sky/sunrise.webp" fetchpriority="high" alt="">
+    <div class="morning"></div>
+    <div class="departureGate">
+      <img class="crest" src="/static/sky/logo.webp" alt="Sky Sprint">
+      <button id="slide" aria-label="Start Sky Sprint" aria-describedby="slideHelp">
+        <svg class="lensMap" width="0" height="0" aria-hidden="true">
+          <defs><filter id="bend" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+            <feFlood flood-color="#808080" result="flat"/>
+            <feImage id="curve" result="lens"/>
+            <feComposite in="lens" in2="flat" operator="over" result="field"/>
+            <feDisplacementMap in="SourceGraphic" in2="field" xChannelSelector="R" yChannelSelector="G" scale="0"/>
+          </filter></defs>
+        </svg>
+        <span class="slideText">Slide to start</span>
+        <svg class="chevrons" viewBox="0 0 34 30" aria-hidden="true"><path d="m4 4 10 11L4 26m13-22 10 11-10 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="lens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6" fill="none"/></svg></span>
+      </button>
+      <div id="slideHelp"><span>Click or press Enter</span><span>Slide all the way to the right</span></div>
+      <div class="switches">
+        <button id="welcomeSound" aria-pressed="true"><span></span>Sound<i></i></button>
+        <button id="welcomeFull" aria-pressed="true"><span></span>Full screen<i></i></button>
+      </div>
+    </div>
+  </section>
+  <main id="home" inert>
+    <img class="brand" src="/static/sky/krishvik.webp" alt="Krishvik.com">
+    <div id="title">
+      <h1><img src="/static/sky/logo.webp" alt="Sky Sprint"></h1>
+      <div class="launchers"><button id="play"><svg viewBox="0 0 24 24"><path d="M4 3.5Q4 0 7 2L22 10Q25 12 22 14L7 22Q4 24 4 20Z"/></svg><span>Quick Race</span></button>
+      <button id="story" aria-haspopup="dialog"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ffb914" stroke="#ffe8a1" stroke-width="2" d="M9 6H2q0 11 9 11m12-11h7q0 11-9 11M8 3h16q0 15-6 17v5l5 2v2H9v-2l5-2v-5Q8 18 8 3Z"/><path fill="#fff" d="m16 5 2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1Z"/></svg><span>Story</span></button></div>
+      <div class="setup"><button id="mode" aria-haspopup="dialog">Race class</button>
+ <button id="laps" aria-haspopup="dialog"><span></span><i class="drop"></i></button></div>
+    </div>
+    <nav id="routes" aria-label="Choose a flight"></nav>
+  </main>
+  <section id="game" hidden aria-label="Flight"></section>
+  <aside id="tools" inert>
+    <button id="school" aria-label="Flight School" aria-haspopup="dialog"></button>
+    <button id="hangar" aria-label="Hangar" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24"><path d="M10.5 3Q12-1 13.5 3L14 8l8 5v2.6l-8-2.5-.5 5.5 3 2.4v1.7L12 21.6l-4.5 1.1V21l3-2.4-.5-5.5-8 2.5V13l8-5Z" transform="rotate(36 12 12)"/></svg><span>Hangar</span>
+    </button>
+    <button class="round" id="expand" aria-label="Full screen"></button>
+    <button class="round" id="sound" aria-label="Sound"></button>
+    <button class="round" id="options" aria-label="Settings and instructions"></button>
+  </aside>
+  <dialog id="panel" aria-labelledby="heading"></dialog>
+  <noscript>Turn on JavaScript to fly.</noscript>
+</body>
+</html>

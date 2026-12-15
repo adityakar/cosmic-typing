@@ -4,15 +4,19 @@
   "scripts": {
     "dev": "vite",
     "dev:sandbox": "wrangler pages dev dist --ip 0.0.0.0 --port 3000",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.sky.ts",
     "build:aws": "npm run build && node scripts/build-aws.cjs",
     "preview": "wrangler pages dev dist",
     "deploy": "npm run build && wrangler pages deploy dist",
     "deploy:prod": "npm run build && wrangler pages deploy dist --project-name cosmic-typer",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "test": "node --test"
   },
   "dependencies": {
-    "hono": "^4.11.3"
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "hono": "^4.11.3",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@hono/vite-build": "^1.2.0",

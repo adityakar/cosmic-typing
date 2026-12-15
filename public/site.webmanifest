@@ -1,21 +1,22 @@
 {
-    "name": "Cosmic Typing",
-    "short_name": "Cosmic Typing",
+    "name": "Sky Sprint",
+    "short_name": "Sky Sprint",
     "icons": [
         {
-            "src": "/android-chrome-192x192.png",
+            "src": "/sky-sprint-192.png",
             "sizes": "192x192",
             "type": "image/png"
         },
         {
-            "src": "/android-chrome-512x512.png",
+            "src": "/sky-sprint-512.png",
             "sizes": "512x512",
+            "purpose": "any maskable",
             "type": "image/png"
         }
     ],
-    "theme_color": "#0a0a2e",
-    "background_color": "#0a0a2e",
-    "display": "standalone",
+    "theme_color": "#0755ba",
+    "background_color": "#0755ba",
+    "display": "fullscreen",
     "start_url": "/",
-    "description": "A fun, kid-friendly typing game with a space theme"
+    "description": "Fly with Kit through four typing and spelling races."
 }

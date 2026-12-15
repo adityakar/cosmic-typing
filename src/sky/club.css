@@ -1,0 +1,672 @@
+/* Enamel, airmail stripes and punched score slips. */
+#installHelp,
+#panel {
+  --paper: #fff9ea;
+  --edge: #122956;
+  --airmail: repeating-linear-gradient(
+    118deg,
+    #fc603b 0 11px,
+    #fff7de 11px 19px,
+    #198adb 19px 30px,
+    #fff7de 30px 38px
+  );
+}
+#panel {
+  --pad: clamp(15px, 4vw, 25px);
+  background:
+    linear-gradient(120deg, #ffffff66, transparent 60%),
+    repeating-linear-gradient(0deg, #eeb25b12 0 1px, transparent 1px 6px), var(--paper);
+  box-shadow:
+    0 0 0 4px var(--edge),
+    0 7px 0 3px #051433,
+    0 16px 38px #00122ab3;
+  border: 4px solid #ffe39c;
+  border-radius: 26px;
+  scrollbar-width: thin;
+  scroll-padding: 14px;
+  color: #0d2c59;
+}
+#panel::before,
+#panel::after {
+  display: none;
+}
+#panel:not(:has(.bay)) {
+  width: min(462px, 92vw);
+  padding: 0 var(--pad) var(--pad);
+}
+#panel:not(:has(.bay, .awards, .schoolIntro, .pauseHeader))::before {
+  display: block;
+  content: '✦   SKY SPRINT   •   FLIGHT CLUB   ✦';
+  position: static;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  width: auto;
+  height: auto;
+  margin: 0 calc(-1 * var(--pad)) 15px;
+  padding: 16px 38px 21px;
+  background:
+    var(--airmail) left bottom/100% 7px no-repeat,
+    radial-gradient(ellipse at bottom, #266bab, #0a265e);
+  color: #ffda65;
+  letter-spacing: 0.14em;
+  font:
+    900 12px/1.1 Nunito,
+    sans-serif;
+}
+#panel .close,
+#prix .close {
+  top: 8px;
+  right: 9px;
+  background: linear-gradient(#ff9259, #ed411b);
+  border: 2px solid white;
+  box-shadow:
+    0 3px #9b2f1e,
+    0 4px 0 2px #152c5f;
+  color: white;
+}
+#panel .close {
+  width: 38px;
+  height: 38px;
+}
+#panel h2 {
+  letter-spacing: -0.025em;
+  color: #143664;
+  text-shadow:
+    0 2px #fff,
+    0 4px #edcf92;
+  margin: 0.3em auto 0.45em;
+  line-height: 1.1;
+}
+#panel .blue,
+#panel .gold {
+  border-radius: 16px;
+  line-height: 1.1;
+  min-height: 46px;
+  font-size: clamp(17px, 2.55dvh, 22px);
+  padding: 0.45em 0.7em;
+  margin-top: 13px;
+}
+#panel .blue {
+  background: linear-gradient(#168cdd, #0960c1 53%, #064cb1 54%, #0b67c5);
+  border: 2px solid #d5fbff;
+  box-shadow:
+    0 3px #073272,
+    0 4px 0 1px #072657,
+    inset 0 1px #9ddfff;
+  color: white;
+}
+#panel .gold {
+  background: linear-gradient(#fff491, #ffcf33 54%, #ffb115 55%, #ffc82b);
+  border: 2px solid #fff6a2;
+  box-shadow:
+    0 3px #bf5000,
+    0 4px 0 1px #5b2c18,
+    inset 0 1px white;
+}
+#panel .gold:disabled,
+#panel .blue:disabled {
+  filter: saturate(0.38);
+}
+#panel .gold:before,
+#panel .gold:after,
+#panel .blue:after {
+  display: none;
+}
+#panel .tabs {
+  background: #0a2a5b;
+}
+#panel .passes button {
+  border-radius: 15px;
+  position: relative;
+  overflow: hidden;
+  min-height: 62px;
+  background: linear-gradient(103deg, #092964, #244f91 65%, #163a74);
+  border: 2px solid #fef0c3;
+}
+#panel .passes button::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  top: 0;
+  left: 0;
+  width: 6px;
+  background: var(--rank);
+}
+#panel .passes [aria-pressed='true'] {
+  border-color: #ffba16;
+  box-shadow:
+    0 0 0 2px #11295d,
+    0 4px 0 #e97709;
+}
+#panel .passes .badge {
+  border-radius: 50%;
+  box-shadow: 0 2px #021c46;
+}
+#panel .lapChoices button {
+  min-width: min(13vw, 49px);
+  min-height: 43px;
+  border-radius: 14px;
+}
+#panel .schoolPhoto,
+#panel .cupPhoto,
+#panel .finishPhoto,
+#panel .pauseHeader {
+  position: relative;
+  margin: 0 calc(-1 * var(--pad));
+  isolation: isolate;
+  background: center 50% / cover no-repeat;
+  height: clamp(85px, 17dvh, 156px);
+  overflow: hidden;
+}
+#panel :is(.schoolPhoto, .cupPhoto, .finishPhoto, .pauseHeader)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 7px;
+  background: var(--airmail);
+}
+#panel .schoolPhoto {
+  background-image: url('/static/sky/academy.webp');
+}
+#panel .schoolIntro .wings {
+  position: relative;
+  display: block;
+  width: 119px;
+  height: 55px;
+  margin: -27px auto 0;
+  filter: drop-shadow(0 2px 0 #072450);
+}
+#panel .schoolIntro h2 {
+  margin-top: 0;
+}
+#panel .cupPhoto {
+  height: clamp(92px, 16dvh, 144px);
+  background-image: url('/static/sky/story/cup.webp');
+  background-position: center 37%;
+}
+#panel .pauseHeader,
+#panel .finishPhoto {
+  background-image: linear-gradient(transparent 35%, #091744cf 100%), var(--course-art);
+}
+#panel :is(.pauseHeader, .finishPhoto) img {
+  height: 91%;
+  width: 60%;
+  object-fit: contain;
+  filter: drop-shadow(1px 7px 5px #06154496);
+  transform: rotate(-7deg);
+}
+#panel .finishPhoto {
+  height: clamp(88px, 15dvh, 127px);
+}
+#panel .finishPhoto img {
+  margin-right: 22%;
+  width: 50%;
+  height: 80%;
+}
+#panel .finishPhoto span {
+  display: block;
+  position: absolute;
+  bottom: 13px;
+  left: 17px;
+  color: white;
+  font-size: 18px;
+  text-shadow: 0 2px 3px #061540;
+  transform: skewX(-6deg);
+}
+#panel .awards {
+  position: static;
+  margin: 10px auto 0;
+}
+#panel .awards .stars {
+  margin: 0 auto;
+  font-size: clamp(24px, 4dvh, 33px);
+  justify-content: center;
+}
+#panel #watch {
+  z-index: 2;
+  top: 11px;
+  right: 12px;
+  min-height: 38px;
+  background: #08265dde;
+  color: white;
+}
+#panel .cupPhoto + .awards #watch {
+  right: auto;
+  left: 6px;
+  top: 6px;
+  font-size: 12px;
+  min-height: 32px;
+}
+#panel .flightSummary {
+  position: relative;
+}
+#panel .flightSummary h2 {
+  margin: 0.18em auto 0.23em;
+  font-size: clamp(24px, 3.9dvh, 36px);
+}
+#panel .flightSummary .finalScore {
+  margin: 0 0 0.35em;
+  font-size: clamp(22px, 3.5dvh, 31px);
+}
+#panel .flightSummary p {
+  margin: 0.7em 0;
+  font-size: 14px;
+}
+#panel .flightSummary > .score {
+  border-radius: 12px;
+  background: linear-gradient(#092352, #1857a1);
+  padding: 9px 2px;
+}
+#panel .flightChoices {
+  position: relative;
+  border-top: 2px dashed #b89d74;
+  padding-top: 3px;
+}
+#panel .flightChoices::before,
+#panel .flightChoices::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: calc(-1 * var(--pad) - 10px);
+  width: 18px;
+  height: 18px;
+  background: #152956;
+  border-radius: 50%;
+}
+#panel .flightChoices::after {
+  left: auto;
+  right: calc(-1 * var(--pad) - 10px);
+}
+#panel .flightChoices p {
+  margin: 6px auto;
+}
+#panel .flightChoices :is(.blue, .gold) {
+  margin-top: 10px;
+}
+#panel .flightChoices #wear,
+#panel .newTrail {
+  background: #ffecab;
+  color: #733913;
+  font-size: 14px;
+  border-radius: 9px;
+  padding: 7px;
+}
+#panel #promote {
+  background: linear-gradient(#a458e4, #5b1db5);
+  border-color: #f5d5ff;
+}
+#panel .report {
+  background: #e4f6fa;
+  border: 2px solid #aadce8;
+  box-shadow: none;
+  border-radius: 13px;
+  margin: 0.45em 0 0.55em;
+  padding: 8px;
+}
+#panel .report h3 {
+  margin: 0.18em auto;
+}
+#panel .report .score {
+  padding: 5px 2px;
+}
+#panel .report .score b {
+  font-size: 18px;
+}
+#panel .report p {
+  font-size: 13px;
+}
+#panel .prize {
+  color: #944611;
+  font:
+    900 14px Nunito,
+    sans-serif;
+  margin: 4px auto;
+}
+#panel:has(.bay) {
+  background: var(--paper);
+}
+#roster .fleet button {
+  border-radius: 13px;
+}
+#roster .swatches {
+  margin: 11px auto;
+}
+#roster #paintName {
+  margin: 4px auto;
+}
+.trailLocker {
+  text-align: left;
+  border-top: 2px dashed #c69f6c;
+  padding-top: 9px;
+  margin-top: 9px;
+  font-size: 16px;
+}
+.trailChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 6px auto;
+}
+.trailChoices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 2px;
+  border-radius: 11px;
+  font-size: 13px;
+  color: white;
+  background: #092c57;
+  min-height: 37px;
+  border: 2px solid #79c4fa;
+}
+.trailChoices i {
+  width: 24px;
+  height: 10px;
+  background: linear-gradient(90deg, transparent, var(--trail));
+  clip-path: polygon(0 0, 100% 44%, 90% 100%, 5% 40%);
+  filter: drop-shadow(0 2px white);
+}
+.trailChoices button:disabled {
+  background: #e3dbc9;
+  color: #605848;
+  border-color: #d4c6af;
+}
+.trailChoices [aria-pressed='true'] {
+  border-color: #ffaf00;
+  box-shadow: 0 0 0 2px #e77e00;
+}
+#prix .medallion.earned {
+  background: radial-gradient(at 35% 20%, #fff9ad, #ffcf20, #f08503);
+  border-color: #ffeb95;
+  box-shadow:
+    0 3px #c46403,
+    inset 0 0 0 3px #f39903;
+}
+@media (max-aspect-ratio: 1/1) {
+  #roster .fleet {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #roster .fleet button {
+    min-width: 0;
+    padding: 4px 0;
+    overflow-wrap: anywhere;
+  }
+  #roster .fleet button img {
+    height: 39px;
+  }
+  #roster .fleet small {
+    display: none;
+  }
+  #roster .fleet em {
+    font-size: 10px;
+    white-space: normal;
+  }
+  #roster .swatches button {
+    width: 34px;
+    height: 34px;
+  }
+  #roster #perk p {
+    font-size: 13px;
+  }
+  #panel .close {
+    width: 36px;
+    height: 36px;
+  }
+  #panel .finishPhoto {
+    height: clamp(76px, 12dvh, 113px);
+  }
+  #panel .flightSummary .score b {
+    font-size: 21px;
+  }
+}
+@media (orientation: landscape) and (max-height: 760px) {
+  #panel:has(#next)[open] {
+    display: grid;
+    width: min(92vw, 795px);
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 28px;
+    padding: 15px 20px 18px;
+  }
+  #panel .flightSummary .finishPhoto {
+    height: clamp(64px, 20dvh, 110px);
+    margin: 0;
+    border-radius: 14px;
+  }
+  #panel #watch {
+    top: 4px;
+    right: 4px;
+    font-size: 12px;
+    min-height: 33px;
+  }
+  #panel .flightSummary .stars {
+    font-size: 22px;
+    margin: 0;
+  }
+  #panel .flightSummary .finalScore {
+    font-size: 20px;
+    margin: 0 0 4px;
+  }
+  #panel .flightSummary p {
+    font-size: 12px;
+    margin: 6px 0 0;
+  }
+  #panel .flightChoices {
+    border: 0;
+    padding: 0;
+  }
+  #panel .flightChoices::before,
+  #panel .flightChoices::after {
+    display: none;
+  }
+  #panel .flightSummary .score b {
+    font-size: 20px;
+  }
+  #panel .score small {
+    font-size: 11px;
+  }
+  #panel .flightChoices :is(.blue, .gold) {
+    min-height: 39px;
+    font-size: 16px;
+    margin-top: 7px;
+  }
+  #panel .report small,
+  #panel .report p {
+    font-size: 11px;
+  }
+  #panel .report h3 {
+    font-size: 17px;
+  }
+  #panel:has(.schoolIntro, .pauseHeader) {
+    width: min(91vw, 600px);
+    padding: 14px 22px 18px;
+  }
+  #panel .schoolPhoto,
+  #panel .pauseHeader,
+  #panel .cupPhoto {
+    height: 61px;
+    border-radius: 16px;
+    margin: 0;
+    background-position: center 42%;
+  }
+  #panel .schoolIntro .wings {
+    display: none;
+  }
+  #panel .schoolIntro p {
+    margin: 0.3em auto;
+  }
+  #panel :is(.blue, .gold) {
+    font-size: 17px;
+    margin-top: 9px;
+    min-height: 38px;
+  }
+  #panel h2 {
+    font-size: 24px;
+  }
+  #roster {
+    padding: 16px;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #panel .passes {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  #panel:has(.passes) {
+    width: min(92vw, 700px);
+  }
+  #panel .passes button {
+    font-size: 16px;
+  }
+  #panel .passes small {
+    font-size: 12px;
+  }
+  #panel .schoolPhoto {
+    background-size: cover;
+    background-position: center 39%;
+  }
+  #panel .flightChoices .report {
+    margin: 1px 0 3px;
+  }
+}
+
+#roster #ready {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow:
+    0 3px #bf5000,
+    0 4px #5b2c18,
+    0 8px 0 7px var(--paper),
+    0 -4px 8px 3px #fff9eaee;
+}
+#roster {
+  scroll-padding-bottom: 66px;
+  scrollbar-width: thin;
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 660px) {
+  #roster {
+    padding: 13px 17px 18px;
+  }
+  #roster #heading {
+    font-size: 26px;
+    margin: 2px 20px 10px 0;
+  }
+  #roster .fleet img {
+    max-height: 42px;
+  }
+  #roster #perk {
+    margin: 10px 0 6px;
+  }
+  #roster #perk p {
+    margin: 0.15em auto;
+  }
+  #roster #ready {
+    margin-top: 4px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .bay {
+    grid-template-rows: 40% minmax(0, 1fr);
+  }
+  #roster .trailChoices button {
+    min-height: 32px;
+  }
+  #roster .trailLocker {
+    padding-top: 5px;
+    margin-top: 5px;
+  }
+  #roster #perk {
+    margin: 7px 0;
+  }
+  #roster #perk p {
+    margin: 0.15em auto;
+  }
+  #roster .swatches {
+    margin: 7px auto;
+  }
+  #roster #ready {
+    margin-top: 5px;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  #panel:has(.schoolIntro) {
+    width: min(93vw, 740px);
+    padding: 0;
+  }
+  #panel .schoolIntro {
+    padding: 15px 20px 18px 41%;
+    position: relative;
+  }
+  #panel .schoolPhoto {
+    position: absolute;
+    inset: 0 auto 0 0;
+    height: 100%;
+    width: 37%;
+    border-radius: 0;
+    border-right: 4px solid #ffb82a;
+  }
+  #panel .schoolPhoto {
+    background-position: 48% center;
+  }
+  #panel .schoolPhoto::after {
+    display: none;
+  }
+  #panel .schoolIntro h2 {
+    margin-right: 20px;
+  }
+  #panel .pauseHeader {
+    height: 44px;
+  }
+  #roster .fleet img {
+    height: 30px;
+  }
+  #roster .fleet em {
+    font-size: 10px;
+  }
+  #roster .fleet small {
+    display: none;
+  }
+  #roster .fleet button {
+    min-height: 42px;
+  }
+  #roster #ready {
+    margin-top: 5px;
+  }
+}
+
+/* Keep result actions within reach beside the desktop highlight reel. */
+@media (min-height: 761px) and (max-height: 910px), (orientation: portrait) and (max-height: 880px) {
+  #panel:has(.report) .finishPhoto {
+    height: 82px;
+  }
+  #panel:has(.report) .flightSummary h2 {
+    font-size: 25px;
+    margin: 4px auto;
+  }
+  #panel:has(.report) .finalScore {
+    font-size: 23px;
+    margin: 4px auto;
+  }
+  #panel:has(.report) .flightSummary p {
+    font-size: 13px;
+    margin: 5px auto;
+  }
+  #panel:has(.report) .flightChoices :is(.gold, .blue) {
+    margin-top: 9px;
+    min-height: 39px;
+    font-size: 17px;
+  }
+  #panel:has(.report) .score {
+    padding: 5px 1px;
+  }
+  #panel:has(.report) .report {
+    margin: 3px auto;
+    padding: 6px;
+  }
+  #panel:has(.report) .report small {
+    font-size: 11px;
+  }
+}
